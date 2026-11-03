@@ -162,6 +162,13 @@ class Decision:
     thresholds: ThresholdDerivation
     evidence: list[LayerEvidence] = field(default_factory=list)
     fusion_rule: str = "min"
+    #: Set by risk/assessment.py: the five-way verdict and the ordered rules
+    #: that produced it. Empty when the engine is used on its own (ablation).
+    verdict: str = ""
+    reasons: list[dict] = field(default_factory=list)
+    rules: list[dict] = field(default_factory=list)
+    integrity: dict | None = None
+    replay: dict | None = None
 
     @property
     def margin(self) -> float:
@@ -174,6 +181,8 @@ class Decision:
                    self.fused_llr - self.thresholds.tau_deny)
 
     def summary(self) -> str:
+        if self.verdict and self.reasons:
+            return f"{self.verdict}: {self.reasons[0]['detail']}"
         active = [e for e in self.evidence if e.available]
         drivers = sorted(active, key=lambda e: abs(e.contribution), reverse=True)
         if not drivers:
@@ -195,6 +204,11 @@ class Decision:
             "thresholds": self.thresholds.to_dict(),
             "derivation": self.thresholds.explain(),
             "evidence": [e.to_dict() for e in self.evidence],
+            "verdict": self.verdict or self.outcome,
+            "reasons": self.reasons,
+            "rules": self.rules,
+            "integrity": self.integrity,
+            "replay": self.replay,
         }
 
 

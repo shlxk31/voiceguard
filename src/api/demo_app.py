@@ -1,174 +1,171 @@
 """
 api/demo_app.py
 
-Simple browser UI for testing the two-layer voice authorisation flow end to
-end, using your own microphone. Separate from main.py (which is the
-streaming/WebSocket API) so neither disturbs the other.
+Simple browser UI for testing the voice authorisation flow end to end, using
+your own microphone. Separate from main.py (which is the streaming/WebSocket
+API) so neither disturbs the other.
 
     .venv/bin/uvicorn src.api.demo_app:app --port 8900
     open http://127.0.0.1:8900
 
 Flow mirrors the SecureVoice product:
-  1. Enrol   -- record a few samples of your voice -> ECAPA-TDNN centroid
-  2. Order   -- record one sample + pick an amount
-  3. Decide  -- Layer 2 (is it the right voice?) + Layer 2.5 (is it human?)
-                -> approve / deny, shown with and without the anti-spoofing
-                layer so the difference is visible.
+  1. Enrol   -- record a few samples of your voice; the same enrolment
+                pipeline as the full app checks each clip (quality, duplicate,
+                synthetic, same-speaker) before building the voiceprint
+  2. Order   -- record one sample. There is NO amount picker any more: the
+                user used to choose how strict the check was, which defeats
+                the point of a risk engine. The amount is now heard from the
+                speech (local ASR); with none spoken, the request is treated
+                at the policy's default "high" stake (risk/stake.py).
+  3. Decide  -- the shared risk engine (risk/assessment.py) gives one of five
+                verdicts. The page still contrasts "speaker verification only"
+                with "all layers", which is the point this demo exists to make.
 
-Single in-memory enrolment; this is a test harness, not a product.
+Single enrolment in its own database (data/demo_app.db), so resetting this
+harness never touches accounts in the full app.
 """
 
-import io
-import json
 from pathlib import Path
 
-import av
 import numpy as np
-import torch
-from fastapi import FastAPI, UploadFile, File, Form
+from fastapi import FastAPI, UploadFile, File
 from fastapi.responses import HTMLResponse, JSONResponse
 
+from ..auth import signal
+from ..auth.service import VoiceAuthService
+from ..context.profile import ProfileStore
 from ..detector.aasist_l import AasistLDetector
+from ..nlu.understand import CommandUnderstanding
+from ..risk.assessment import RiskAssessor, AUTHENTICATED
+from ..risk.calibration import load_calibrators
+from ..risk.engine import DecisionEngine
+from ..risk.policy import RiskPolicy, CostModel
+from ..risk.stake import estimate_stake
 
 SAMPLE_RATE = 16000
-SIMILARITY_HARD_DENY = 0.50
-RISK_TIERS = [(500, 0), (2000, 50), (10000, 70), (10**9, 85)]
+ROOT = Path(__file__).resolve().parent.parent.parent
+USER = "demo_app_user"
 
 app = FastAPI(title="SecureVoice — two-layer demo")
-
-_state = {"centroid": None, "n_enrolled": 0}
 _models = {}
 
 
 def _decode(data: bytes) -> np.ndarray:
     """Decode any browser/uploaded audio (webm/opus, wav, m4a...) to 16k mono."""
-    container = av.open(io.BytesIO(data))
-    resampler = av.AudioResampler(format="fltp", layout="mono", rate=SAMPLE_RATE)
-    chunks = []
-    for frame in container.decode(audio=0):
-        for rf in resampler.resample(frame):
-            chunks.append(rf.to_ndarray().reshape(-1))
-    container.close()
-    if not chunks:
-        raise ValueError("no audio decoded")
-    return np.concatenate(chunks).astype(np.float32)
+    return signal.decode(data).audio
 
 
-def _ecapa():
-    if "ecapa" not in _models:
-        from speechbrain.inference.speaker import EncoderClassifier
-        _models["ecapa"] = EncoderClassifier.from_hparams(
-            source="speechbrain/spkrec-ecapa-voxceleb", savedir="models/ecapa",
-            run_opts={"device": "cpu"})
-    return _models["ecapa"]
+def _cals():
+    if "cals" not in _models:
+        live = ROOT / "models" / "calibrators_live.json"
+        _models["cals"] = load_calibrators(live if live.exists() else ROOT / "models" / "calibrators.json")
+    return _models["cals"]
 
 
-def _aasist():
-    if "aasist" not in _models:
-        det = AasistLDetector(device="cpu")
-        baseline = Path("results/aasist_baseline.json")
-        if baseline.exists():
-            with open(baseline) as f:
-                det.threshold = json.load(f)["threshold"]
-        _models["aasist"] = det
-    return _models["aasist"]
+def _store() -> ProfileStore:
+    if "store" not in _models:
+        st = ProfileStore(ROOT / "data" / "demo_app.db")
+        st.create_user(USER, "Demo user")
+        _models["store"] = st
+    return _models["store"]
 
 
-ROBUST_CHECKPOINT = Path("models/aasist_l_domain_adapted.pth")
+def _svc() -> VoiceAuthService:
+    if "svc" not in _models:
+        _models["svc"] = VoiceAuthService(_store(), _cals())
+    return _models["svc"]
 
 
-def _aasist_robust():
-    """The fine-tuned model (see tests/finetune_robust.py), trained with
-    room/noise/mic augmentation so it doesn't rely on studio-clean audio to
-    recognise 'real'. Loaded lazily and only if the checkpoint exists yet --
-    the UI degrades gracefully to single-model mode while training runs."""
-    if not ROBUST_CHECKPOINT.exists():
-        return None
-    key = f"aasist_robust:{ROBUST_CHECKPOINT.stat().st_mtime}"
+def _assessor(layers=None) -> RiskAssessor:
+    """layers=None: every layer. layers={"L1"}: speaker verification alone."""
+    key = f"assessor:{sorted(layers) if layers else 'all'}"
     if key not in _models:
-        for stale in [k for k in list(_models) if k.startswith("aasist_robust:")]:
-            del _models[stale]
-        det = AasistLDetector(checkpoint_path=str(ROBUST_CHECKPOINT), device="cpu")
-        det.threshold = _aasist().threshold  # same operating point for a fair comparison
-        _models[key] = det
+        cals = _cals() if layers is None else {k: v for k, v in _cals().items() if k in layers}
+        _models[key] = RiskAssessor(DecisionEngine(cals, RiskPolicy(CostModel())))
     return _models[key]
 
 
-def _embed(audio: np.ndarray) -> np.ndarray:
-    with torch.no_grad():
-        e = _ecapa().encode_batch(torch.from_numpy(audio).unsqueeze(0))
-    v = e.squeeze().cpu().numpy()
-    return v / (np.linalg.norm(v) + 1e-9)
+def _nlu():
+    if "nlu" not in _models:
+        _models["nlu"] = CommandUnderstanding(model_size="base", device="cpu")
+    return _models["nlu"]
 
 
-def _min_trust_for(amount: float) -> int:
-    for ceiling, min_trust in RISK_TIERS:
-        if amount < ceiling:
-            return min_trust
-    return 85
+def _aasist_original():
+    """The original benchmark checkpoint, shown for comparison only."""
+    if "orig" not in _models:
+        _models["orig"] = AasistLDetector(device="cpu")
+    return _models["orig"]
 
 
 @app.post("/api/enroll")
 async def enroll(files: list[UploadFile] = File(...)):
-    embeddings = []
-    for f in files:
-        embeddings.append(_embed(_decode(await f.read())))
-    centroid = np.mean(embeddings, axis=0)
-    centroid /= np.linalg.norm(centroid) + 1e-9
-    _state["centroid"] = centroid
-    _state["n_enrolled"] = len(embeddings)
-    return {"enrolled": True, "n_samples": len(embeddings)}
+    st = _store()
+    st.clear_template(USER)            # this harness always starts a fresh voiceprint
+    res = _svc().enroll(st.get_user(USER), [await f.read() for f in files])
+    return JSONResponse(res, status_code=200 if res["enrolled"] else 422)
 
 
 @app.post("/api/reset")
 async def reset():
-    _state["centroid"] = None
-    _state["n_enrolled"] = 0
+    _store().clear_template(USER)
     return {"reset": True}
 
 
 @app.post("/api/verify")
-async def verify(file: UploadFile = File(...), amount: float = Form(1500)):
-    if _state["centroid"] is None:
+async def verify(file: UploadFile = File(...)):
+    u = _store().get_user(USER)
+    if not u.enrolled:
         return JSONResponse({"error": "Enrol a voice first."}, status_code=400)
+    try:
+        a = _svc().analyse(await file.read())
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
 
-    audio = _decode(await file.read())
-    similarity = float(np.dot(_state["centroid"], _embed(audio)))
-    trust = similarity * 100
-    min_trust = _min_trust_for(amount)
+    replay = _svc().replay(a)
+    heard = _nlu().understand(a.audio) if a.integrity.usable else None
+    stake = estimate_stake(heard.amount if heard else None, "")
+    sim = _svc().similarity(u, a)
+    raw = {"L1": sim, "L2": a.l2, "L3": a.l3, "L4": None}
+    full = _assessor().assess(raw, stake.stake, integrity=a.integrity, replay=replay)
+    sv_only = _assessor({"L1"}).assess({"L1": sim}, stake.stake, integrity=a.integrity)
+    ev = {e.layer_id: e for e in full.evidence}
 
-    det = _aasist()
-    result = det.score(audio)
-    is_fake = bool(result.score > det.threshold)
+    _store().log_attempt(
+        request_id="demo", user_id=USER, kind="verify", verdict=full.verdict,
+        outcome=full.outcome, fused_llr=full.fused_llr, stake=stake.stake,
+        layers={k: {"raw": e.raw_score, "llr": e.llr} for k, e in ev.items()},
+        reasons=full.reasons, integrity=full.integrity or {},
+        audio_sha256=a.decoded.sha256 if a.integrity.usable else "",
+        fingerprint=a.embedding if a.integrity.usable else None, processing_ms=0)
 
-    voice_ok = similarity >= SIMILARITY_HARD_DENY
-    approved_sv_only = bool(voice_ok and trust >= min_trust)
-    approved_with_antispoof = bool(approved_sv_only and not is_fake)
-
-    robust = _aasist_robust()
-    robust_block = None
-    if robust is not None:
-        r2 = robust.score(audio)
-        robust_block = {
-            "spoof_score": r2.score,
-            "is_fake": bool(r2.score > robust.threshold),
-            "latency_ms": r2.latency_ms,
-        }
-
+    orig = None
+    if a.integrity.usable:
+        r = _aasist_original().score(a.audio)
+        orig = {"spoof_score": r.score, "is_fake": bool(r.score > 0.9157), "latency_ms": r.latency_ms}
+    l3_llr = ev["L3"].llr if ev["L3"].available else None
     return {
-        "similarity": similarity,
-        "trust": trust,
-        "min_trust": min_trust,
-        "voice_matches": bool(voice_ok),
-        "spoof_score": result.score,
-        "spoof_threshold": det.threshold,
-        "is_fake": is_fake,
-        "latency_ms": result.latency_ms,
-        "approved_sv_only": approved_sv_only,
-        "approved_with_antispoof": approved_with_antispoof,
-        "caught_only_by_antispoof": bool(approved_sv_only and not approved_with_antispoof),
-        "duration_s": len(audio) / SAMPLE_RATE,
-        "robust": robust_block,
+        "similarity": sim if sim is not None else 0.0,
+        "l1_llr": ev["L1"].llr if ev["L1"].available else None,
+        "trust": (ev["L1"].llr if ev["L1"].available else 0.0),
+        "min_trust": full.thresholds.tau_allow,
+        "voice_matches": bool(ev["L1"].available and ev["L1"].llr > 0),
+        "spoof_score": a.l3 if a.l3 is not None else 0.0,
+        "spoof_llr": l3_llr,
+        "is_fake": bool(l3_llr is not None and l3_llr < 0),
+        "latency_ms": a.timings_ms.get("L3", 0.0),
+        "verdict_sv_only": sv_only.verdict,
+        "verdict": full.verdict,
+        "approved_sv_only": sv_only.verdict == AUTHENTICATED,
+        "approved_with_antispoof": full.verdict == AUTHENTICATED,
+        "caught_only_by_antispoof": bool(sv_only.verdict == AUTHENTICATED and full.verdict != AUTHENTICATED),
+        "reasons": full.reasons,
+        "summary": full.summary(),
+        "integrity": full.integrity,
+        "stake": stake.to_dict(),
+        "transcript": heard.transcript if heard else "",
+        "duration_s": len(a.audio) / SAMPLE_RATE,
+        "original": orig,
     }
 
 
@@ -198,7 +195,7 @@ PAGE = """
 </style></head><body>
 <h1>SecureVoice — two-layer voice authorisation</h1>
 <div class="sub">Layer 2: speaker verification (ECAPA-TDNN) &nbsp;·&nbsp;
- Layer 2.5: anti-spoofing (AASIST-L)</div>
+ Layer 2.5: anti-spoofing (AASIST-L) &nbsp;·&nbsp; decided by the shared risk engine</div>
 
 <div class="card">
  <h2>Step 1 — Enrol your voice</h2>
@@ -213,14 +210,8 @@ PAGE = """
 
 <div class="card">
  <h2>Step 2 — Place an order by voice</h2>
- <div>Order amount:
-  <select id="amount">
-   <option value="300">Rs.300 (auto-approve tier)</option>
-   <option value="1500" selected>Rs.1,500 (needs trust 50)</option>
-   <option value="3500">Rs.3,500 (needs trust 70)</option>
-   <option value="25000">Rs.25,000 (needs trust 85)</option>
-  </select>
- </div>
+ <div>Say your order, including the amount (e.g. "pay fifteen hundred rupees to the
+  grocer"). The system sets how strict the check is from what you ask for.</div>
  <div style="margin-top:11px">
   <button id="testBtn" disabled>Record & check</button>
   <label class="muted">or upload a file:
@@ -277,7 +268,12 @@ $('doEnroll').onclick=async()=>{
   $('enrollStatus').textContent='Enrolling...';
   const r=await fetch('/api/enroll',{method:'POST',body:fd});
   const j=await r.json();
-  $('enrollStatus').textContent='Enrolled with '+j.n_samples+' clip(s). Ready to test.';
+  const why=(j.clips||[]).filter(c=>!c.accepted).map(c=>'clip '+(c.index+1)+': '+c.reason);
+  enrolled=[]; $('doEnroll').textContent='Enrol (0 clips)'; $('doEnroll').disabled=true;
+  if(!j.enrolled){$('enrollStatus').textContent=(j.error||'Enrolment failed.')+
+    (why.length?' — '+why.join('; '):''); return;}
+  $('enrollStatus').textContent='Enrolled with '+j.n_samples+' clip(s). Ready to test.'+
+    (why.length?' Not used — '+why.join('; '):'');
   $('testBtn').disabled=false; $('upload').disabled=false;
 };
 
@@ -291,8 +287,8 @@ $('resetBtn').onclick=async()=>{
 
 $('testBtn').onclick=async()=>{
   $('testBtn').disabled=true;
-  countdown($('testStatus'),$('testBtn'),4,'Recording order —');
-  const blob=await record(4);
+  countdown($('testStatus'),$('testBtn'),6,'Recording order —');
+  const blob=await record(6);
   await send(blob,'order.webm');
   $('testBtn').disabled=false;
 };
@@ -304,7 +300,7 @@ $('upload').onchange=async e=>{
 async function send(blob,name){
   $('testStatus').textContent='Analysing...';
   const fd=new FormData();
-  fd.append('file',blob,name); fd.append('amount',$('amount').value);
+  fd.append('file',blob,name);
   const r=await fetch('/api/verify',{method:'POST',body:fd});
   const j=await r.json();
   if(j.error){$('testStatus').textContent=j.error; return;}
@@ -317,8 +313,8 @@ function render(j){
   $('out').innerHTML=`
    <div class="row"><span>Layer 2 — voice similarity</span>
      <span class="${j.voice_matches?'ok':'bad'}">${j.similarity.toFixed(3)}</span></div>
-   <div class="row"><span>Trust score (needs ≥ ${j.min_trust})</span>
-     <span class="${j.trust>=j.min_trust?'ok':'bad'}">${j.trust.toFixed(0)}</span></div>
+   <div class="row"><span>Voice evidence, LLR (needs ≥ ${j.min_trust.toFixed(2)} for ${j.stake.headline})</span>
+     <span class="${j.trust>=j.min_trust?'ok':'bad'}">${j.l1_llr==null?'—':(j.trust>=0?'+':'')+j.trust.toFixed(2)}</span></div>
    <div class="row"><span>Layer 2.5 — P(synthetic speech)</span>
      <span class="${j.is_fake?'bad':'ok'}">${j.spoof_score.toFixed(4)}</span></div>
    <div class="row"><span>Anti-spoofing verdict</span>
@@ -326,30 +322,29 @@ function render(j){
    <div class="row"><span>Inference latency</span>
      <span>${j.latency_ms.toFixed(0)} ms</span></div>
    <div class="verdict ${j.approved_sv_only?'approved':'denied'}">
-     Speaker verification only → ${j.approved_sv_only?'ORDER APPROVED':'ORDER DENIED'}</div>
+     Speaker verification only → ${j.verdict_sv_only}</div>
    <div class="verdict ${j.approved_with_antispoof?'approved':'denied'}">
-     With anti-spoofing layer → ${j.approved_with_antispoof?'ORDER APPROVED':'ORDER DENIED'}</div>
+     All layers → ${j.verdict}</div>
+   <div class="muted">${(j.summary||'').replace(/</g,'&lt;')}${j.transcript?' · heard “'+j.transcript.replace(/</g,'&lt;')+'”':''}</div>
    ${j.caught_only_by_antispoof?'<div class="highlight">This passed speaker '+
-     'verification and was stopped <b>only</b> by the anti-spoofing layer.</div>':''}
-   ${j.robust?renderRobust(j):
-     '<div class="muted" style="margin-top:10px">Robustness-improved model not '+
-     'trained yet — run tests/finetune_domain_adapt.py, then reload this page.</div>'}`;
+     'verification and was stopped <b>only</b> by the other security layers.</div>':''}
+   ${j.original?renderRobust(j):
+     '<div class="muted" style="margin-top:10px">Original-model comparison not available for unusable audio.</div>'}`;
   $('results').style.display='block';
 }
 
 function renderRobust(j){
-  const r=j.robust;
-  const changed = j.is_fake !== r.is_fake;
+  const o=j.original;
+  const changed = o.is_fake !== j.is_fake;
   return `
    <div class="row" style="margin-top:14px;border-top:2px solid #ddd;padding-top:14px">
-     <span><b>Original model</b> — P(synthetic)</span>
+     <span><b>Original (studio-trained) model</b> — P(synthetic)</span>
+     <span class="${o.is_fake?'bad':'ok'}">${o.spoof_score.toFixed(4)} (${o.is_fake?'SYNTHETIC':'genuine'})</span></div>
+   <div class="row"><span><b>Domain-adapted model (used for decision)</b> — P(synthetic)</span>
      <span class="${j.is_fake?'bad':'ok'}">${j.spoof_score.toFixed(4)} (${j.is_fake?'SYNTHETIC':'genuine'})</span></div>
-   <div class="row"><span><b>Robustness-improved model</b> — P(synthetic)</span>
-     <span class="${r.is_fake?'bad':'ok'}">${r.spoof_score.toFixed(4)} (${r.is_fake?'SYNTHETIC':'genuine'})</span></div>
    ${changed?'<div class="highlight">The two models DISAGREE on this clip — '+
-     (r.is_fake?'the fine-tuned model is now catching something the original missed.':
-     'the fine-tuned model corrected a false alarm from the original model. '+
-     'This is the fix for the "100% of real recordings flagged as fake" finding.')+
+     (j.is_fake?'the adapted model caught something the original missed.':
+     'the adapted model corrected a false alarm from the original (studio-trained) model on live microphone audio.')+
      '</div>':'<div class="muted" style="margin-top:8px">Both models agree on this clip.</div>'}`;
 }
 </script></body></html>
