@@ -96,8 +96,22 @@ def template_line(decision, recipient: str = "", has_passphrase: bool = False,
     return f"I have stopped {subj}{to}. I could not confirm it came from you."
 
 
+_RULE_REASON = {
+    "R1 replay": "this exact recording has been presented before",
+    "R0 audio quality": "the recording was not clear enough to verify",
+    "R2 challenge prompt": "the confirmation digits were not spoken correctly",
+    "R3 L3 gate": "the audio appeared to be synthetic rather than a live human",
+    "R4 L2 gate": "the audio appeared to be played back from a recording",
+    "R5 L4 gate": "the request itself looked unusual or manipulative",
+    "R6 identity": "the voice did not match the enrolled user",
+}
+
+
 def _main_reason(decision) -> str:
     """The single layer that moved the outcome most, in plain words."""
+    fired = [r["rule"] for r in getattr(decision, "reasons", [])]
+    if fired and fired[0] in _RULE_REASON:
+        return _RULE_REASON[fired[0]]
     active = [e for e in decision.evidence if e.available]
     if not active:
         return "no security checks were available"
@@ -133,10 +147,38 @@ class ResponseComposer:
     def compose(self, decision, *, recipient: str = "", transcript: str = "",
                 speak: bool = True, request_id: str = "r",
                 has_passphrase: bool = False, spoken_amount: float | None = None,
-                item: str = "", action: str = "") -> AssistantResponse:
+                item: str = "", action: str = "",
+                challenge_prompt: str = "") -> AssistantResponse:
         reason = _main_reason(decision)
         fallback = template_line(decision, recipient, has_passphrase,
                                  spoken_amount, item, action)
+
+        # Two replies are never paraphrased by the LLM: a challenge must carry
+        # the exact digits, and a re-record request must state the actual
+        # recording problem. Both are deterministic.
+        verdict = getattr(decision, "verdict", "")
+        fixed = None
+        if challenge_prompt:
+            subj = _subject(spoken_amount, item, action)
+            to = f" to {recipient}" if recipient else ""
+            fixed = (f"I heard {subj}{to}. To confirm it is really you, "
+                     + ("say your passphrase, then " if has_passphrase else "please say ")
+                     + f"these digits: {challenge_prompt}.")
+        elif verdict == "INSUFFICIENT AUDIO QUALITY":
+            probs = (decision.integrity or {}).get("problems") or ["the audio was unclear"]
+            fixed = (f"I could not hear that clearly enough to check your voice: {probs[0]}. "
+                     f"Please say it again, speaking normally and close to the microphone.")
+        elif verdict == "ADDITIONAL VERIFICATION REQUIRED":
+            fixed = ("I cannot approve this by voice alone. Please confirm it through "
+                     "another method, such as the app or your bank's one-time code.")
+        if fixed is not None:
+            audio_url = None
+            if speak:
+                p = self.audio_dir / f"reply_{request_id}.wav"
+                if self.assistant.speak(fixed, p):
+                    audio_url = f"/api/audio/{p.name}"
+            return AssistantResponse(text=fixed, audio_url=audio_url,
+                                     source="template", reason=reason)
 
         brief = (
             f"Decision: {decision.outcome}\n"
