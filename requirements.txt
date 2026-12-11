@@ -13,6 +13,9 @@ av              # PyAV, for Opus/codec transcoding
 scikit-learn    # for GMM baseline + metrics (EER)
 matplotlib
 pytest
+cryptography    # encrypts voiceprints and replay fingerprints at rest (src/context/vault.py)
+faster-whisper  # local ASR: spoken amounts and the digit challenge (no audio leaves the machine)
+groq            # optional: L4 context + spoken replies; everything works without a key
 transformers    # required by VoiceSHIELD-Small baseline (FEASIBILITY_REPORT.md)
 safetensors     # required by VoiceSHIELD-Small model weights
 accelerate      # required by VoiceSHIELD-Small inference

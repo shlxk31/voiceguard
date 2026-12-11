@@ -84,10 +84,17 @@ class ScoreCalibrator:
     @classmethod
     def fit(cls, scores: np.ndarray, is_genuine: np.ndarray, *,
             higher_is_genuine: bool, layer_id: str = "",
-            max_iter: int = 1000) -> "ScoreCalibrator":
+            max_iter: int = 1000,
+            sample_weight: np.ndarray | None = None) -> "ScoreCalibrator":
         """
         Fit on a DEVELOPMENT set only. `is_genuine` is a boolean array:
         True for genuine/bona fide trials, False for any attack type.
+
+        `sample_weight` lets trials pooled from several recording domains
+        count equally per domain, so that a large studio corpus does not
+        drown out a small set of in-domain browser captures. The training
+        prior removed from the posterior is the weighted one, which keeps the
+        output a likelihood ratio.
         """
         from sklearn.linear_model import LogisticRegression
 
@@ -97,11 +104,12 @@ class ScoreCalibrator:
             raise ValueError(f"[{layer_id}] calibration needs both classes present")
 
         lr = LogisticRegression(max_iter=max_iter)
-        lr.fit(scores, y)
+        lr.fit(scores, y, sample_weight=sample_weight)
+        w = np.ones(len(y)) if sample_weight is None else np.asarray(sample_weight, float)
         return cls(
             slope=float(lr.coef_[0][0]),
             intercept=float(lr.intercept_[0]),
-            train_prior=float(np.mean(y)),
+            train_prior=float(np.sum(w * y) / np.sum(w)),
             higher_is_genuine=higher_is_genuine,
             layer_id=layer_id,
             n_train=len(y),
