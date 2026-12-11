@@ -48,16 +48,25 @@ import numpy as np
 
 from . import signal
 from ..context.profile import ProfileStore, UserProfile
-from ..risk.assessment import GATE_LLR
 from ..risk.calibration import ScoreCalibrator
 
 MIN_CLIPS = 3
-MIN_SPEECH_S = 4.0
+#: Measured on held-out browser clips of one speaker (genuine side only):
+#: median genuine cosine 0.51 / 0.63 / 0.67 / 0.69 with templates of
+#: 1 / 3 / 5 / 8 clips (~2-3.5 s of speech each). 4 s of speech gave a template
+#: near the 1-2 clip end of that curve.
+MIN_SPEECH_S = 10.0
 #: Cosine at or above which two embeddings are the same recording. Measured:
 #: re-submitted clips score 1.000; the closest two DISTINCT recordings in
 #: data/captures reach 0.93.
 REPLAY_COSINE = 0.985
 REVERIFY_WINDOW_MIN = 10
+#: Enrolment safeguards, on each model's own calibrated LLR (10:1 odds).
+#: There is no claimed speaker yet, so the fusion model cannot be used here.
+#: Measured cost (results/live_calibration.json): the L3 gate fires on 3.8%
+#: of held-out genuine browser clips, i.e. occasionally one clip must be
+#: re-recorded; the L1 consistency gate fired on none.
+GATE_LLR = -2.3
 
 
 @dataclass
@@ -113,6 +122,19 @@ class VoiceAuthService:
 
     # ---------------------------------------------------------- enrolment --
     def enroll(self, user: UserProfile, blobs: list[bytes]) -> dict:
+        # Changing an existing voiceprint -- adding clips or replacing it -- is a
+        # credential change and needs a recent AUTHENTICATED voice check. Matching
+        # the template instead was not enough: four clips of OTHER speakers
+        # averaged to a cosine of 0.49 with a user's template (L1 LLR +0.001)
+        # and were added to it (tests/eval_live_system.py).
+        if user.embedding is not None and not self.recently_verified(user.user_id):
+            self.store.log_event("template_change_blocked", "warning", user_id=user.user_id,
+                                 detail={"clips_offered": len(blobs)})
+            return {"user_id": user.user_id, "clips": [], "n_samples": 0, "speech_s": 0.0,
+                    "enrolled": False, "mode": "blocked", "error": (
+                        "This account already has a voiceprint. To add to it or replace it, "
+                        "first make a voice request that is AUTHENTICATED, then enrol again "
+                        f"within {REVERIFY_WINDOW_MIN} minutes.")}
         clips: list[ClipVerdict] = []
         for i, data in enumerate(blobs):
             c = ClipVerdict(i, False)
@@ -127,6 +149,10 @@ class VoiceAuthService:
             c._sha, c._embedding, c.l3 = a.decoded.sha256, a.embedding, a.l3
             if not ig.usable:
                 c.reason = "unusable audio: " + "; ".join(ig.problems)
+                continue
+            failed = [e for e in a.model_errors if e.split(":")[0] in ("L1_embed", "L3")]
+            if failed:
+                c.reason = f"a required model failed, so this clip cannot be checked ({'; '.join(failed)})"
                 continue
             dup = next((o for o in clips[:-1] if o.accepted and (
                 o._sha == c._sha or float(o._embedding @ c._embedding) >= REPLAY_COSINE)), None)
@@ -173,21 +199,12 @@ class VoiceAuthService:
 
         mode = "new"
         if user.embedding is not None:
+            # Reached only after a recent AUTHENTICATED check (see the top of
+            # this method): clips that match are added, otherwise they replace.
             sim = float(user.embedding @ new)
             llr = float(self.cal["L1"].llr(sim)) if "L1" in self.cal else 0.0
             result["match_to_existing"] = {"cosine": sim, "llr": llr}
-            if llr > 0:
-                mode = "update"
-            elif self.recently_verified(user.user_id):
-                mode = "replace"
-            else:
-                self.store.log_event("template_replacement_blocked", "warning",
-                                     user_id=user.user_id, detail={"cosine": sim, "llr": llr})
-                return result | {"enrolled": False, "mode": "blocked", "error": (
-                    "These clips do not match the voice already enrolled for this account "
-                    f"(L1 LLR {llr:+.2f}). To replace a voiceprint, first authenticate with "
-                    f"the current voice; replacement is then allowed for "
-                    f"{REVERIFY_WINDOW_MIN} minutes.")}
+            mode = "update" if llr > 0 else "replace"
 
         if mode == "update":
             prev = self.store.enrollment_embeddings(user.user_id)

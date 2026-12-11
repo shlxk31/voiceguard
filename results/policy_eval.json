@@ -1,0 +1,93 @@
+{
+ "model": {
+  "features": [
+   "cos",
+   "lo_adapt"
+  ],
+  "accept": 2.3885223909874123,
+  "reject": -1.1645668007614298,
+  "synthetic_gate_llr": -2.3,
+  "challenge_rounds": 2
+ },
+ "eval_policy": {
+  "target": {
+   "n": 2880,
+   "accepted": 0.7958333333333333,
+   "rejected": 0.0,
+   "stopped_synthetic": 0.07743055555555556,
+   "non_voice_factor": 0.1267361111111111
+  },
+  "nontarget": {
+   "n": 5640,
+   "accepted": 0.0,
+   "rejected": 0.9271276595744681,
+   "stopped_synthetic": 0.029432624113475178,
+   "non_voice_factor": 0.04343971631205674
+  },
+  "spoof": {
+   "n": 2880,
+   "accepted": 0.03263888888888889,
+   "rejected": 0.19479166666666667,
+   "stopped_synthetic": 0.7013888888888888,
+   "non_voice_factor": 0.07118055555555555
+  }
+ },
+ "eval_single_utterance_spoof_pass_by_attack": {
+  "A07": 0.06521739130434782,
+  "A08": 0.0,
+  "A09": 0.0,
+  "A10": 0.17391304347826086,
+  "A11": 0.043478260869565216,
+  "A12": 0.06521739130434782,
+  "A13": 0.0,
+  "A14": 0.043478260869565216,
+  "A15": 0.06521739130434782,
+  "A16": 0.2391304347826087,
+  "A17": 0.0,
+  "A18": 0.0,
+  "A19": 0.0
+ },
+ "dev_threshold_for_n_utterances": {
+  "2": {
+   "attack_sequences": 561,
+   "far1pct_threshold": 2.747739174083523
+  },
+  "3": {
+   "attack_sequences": 424,
+   "far1pct_threshold": 2.4394690519586493
+  }
+ },
+ "browser_genuine_policy": {
+  "n": 2000,
+  "accepted": 0.9795,
+  "rejected": 0.0,
+  "stopped_synthetic": 0.0,
+  "non_voice_factor": 0.0205
+ },
+ "browser_single_utterance": {
+  "target": {
+   "n": 32,
+   "accept": 0.78125,
+   "reject": 0.0,
+   "stopped_synthetic": 0.0
+  },
+  "nontarget": {
+   "n": 26,
+   "accept": 0.3076923076923077,
+   "reject": 0.4230769230769231,
+   "stopped_synthetic": 0.038461538461538464
+  },
+  "playback": {
+   "n": 15,
+   "accept": 0.3333333333333333,
+   "reject": 0.0,
+   "stopped_synthetic": 0.0
+  },
+  "iphone": {
+   "n": 8,
+   "accept": 0.625,
+   "reject": 0.0,
+   "stopped_synthetic": 0.0
+  }
+ }
+}

@@ -108,6 +108,14 @@ def aasist():
     return _models["aasist"]
 
 
+def aasist_original():
+    """The original benchmark checkpoint (0.99% EER on ASVspoof 2019 LA eval)."""
+    if "aasist_original" not in _models:
+        from ..detector.aasist_l import AasistLDetector
+        _models["aasist_original"] = AasistLDetector(device="cpu")
+    return _models["aasist_original"]
+
+
 def liveness():
     if "liveness" not in _models:
         from ..detector.liveness_l2 import LivenessDetector
@@ -153,8 +161,20 @@ def l3_score(audio: np.ndarray) -> tuple[float, float]:
     for that false-alarm rate; it does dilute a short synthetic splice, which
     a max would not.
     """
-    det = aasist()
-    x = level_normalise(audio)
+    return _windowed(aasist(), level_normalise(audio))
+
+
+def l3_original_score(audio: np.ndarray) -> tuple[float, float]:
+    """
+    P(synthetic) from the ORIGINAL checkpoint, same windowing, no level
+    normalisation (the benchmark corpus is already peak-normalised, and
+    normalising it measurably hurts this checkpoint -- see the note on
+    L3_TARGET_RMS). Kept separately measurable from the adapted model.
+    """
+    return _windowed(aasist_original(), audio)
+
+
+def _windowed(det, x: np.ndarray) -> tuple[float, float]:
     n = det.nb_samp
     if len(x) <= n:
         r = det.score(x)
@@ -194,6 +214,8 @@ class SignalAnalysis:
     l2: float | None = None
     l2_note: str = ""
     l3: float | None = None
+    l3_orig: float | None = None
+    model_errors: list = field(default_factory=list)
     timings_ms: dict = field(default_factory=dict)
 
     @property
@@ -212,11 +234,26 @@ def analyse(decoded: DecodedAudio, *, run_models: bool = True) -> SignalAnalysis
     out = SignalAnalysis(decoded, integ, timings_ms={"integrity": (time.perf_counter() - t) * 1000})
     if not (run_models and integ.usable):
         return out
-    t = time.perf_counter()
-    out.embedding = embed(decoded.audio)
-    out.timings_ms["L1_embed"] = (time.perf_counter() - t) * 1000
-    t = time.perf_counter()
-    out.l2, out.l2_note = l2_score(decoded.audio)
-    out.timings_ms["L2"] = (time.perf_counter() - t) * 1000
-    out.l3, out.timings_ms["L3"] = l3_score(decoded.audio)
+    # A model that fails leaves its field None and records why. The decision
+    # engine treats missing mandatory evidence as a failure, never a pass.
+    for name, fn in (("L1_embed", lambda: embed(decoded.audio)),
+                     ("L2", lambda: l2_score(decoded.audio)),
+                     ("L3", lambda: l3_score(decoded.audio)),
+                     ("L3_orig", lambda: l3_original_score(decoded.audio))):
+        t = time.perf_counter()
+        try:
+            r = fn()
+        except Exception as exc:  # noqa: BLE001 -- reported, never swallowed silently
+            out.model_errors.append(f"{name}: {type(exc).__name__}: {exc}")
+            continue
+        finally:
+            out.timings_ms[name] = (time.perf_counter() - t) * 1000
+        if name == "L1_embed":
+            out.embedding = r
+        elif name == "L2":
+            out.l2, out.l2_note = r
+        elif name == "L3":
+            out.l3 = r[0]
+        else:
+            out.l3_orig = r[0]
     return out

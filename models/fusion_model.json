@@ -1,0 +1,39 @@
+{
+  "type": "logistic_regression",
+  "features": [
+    "cos",
+    "lo_adapt"
+  ],
+  "scaler_mean": [
+    0.40960451408550685,
+    1.2238140112240425
+  ],
+  "scaler_scale": [
+    0.25324825011111446,
+    4.536210831789377
+  ],
+  "coef": [
+    2.9584224428081947,
+    1.8839585579963172
+  ],
+  "intercept": -1.3566608020435176,
+  "train_prior": 0.5,
+  "tau_accept_llr": 2.3885223909874123,
+  "tau_reject_llr": -1.1645668007614298,
+  "ecapa_only_cos_threshold": 0.8092056512832642,
+  "hyperparameters": {
+    "C": 0.1
+  },
+  "source": "tools/fusion_experiment.py; ASVspoof 2019 LA dev (10 speakers), thresholds from 5-fold speaker-grouped out-of-fold scores (accept: FAR 1%, reject: FRR 1%)",
+  "eval": {
+    "SASV_EER": 0.08840706733444628,
+    "SV_EER": 0.03083333333333331,
+    "SPF_EER": 0.138561872909699,
+    "Cllr": 0.3391113888102376,
+    "CI95_SASV_EER": [
+      0.07462257351344095,
+      0.10546869408390165
+    ]
+  },
+  "selected_because": "Selected for the microphone app. On 104 held-out browser clips the ORIGINAL AASIST called 40.4% of live speech synthetic (adapted: 5.8%), so any fusion containing it rejects genuine microphone users; it is computed and shown for comparison only. Cost on held-out ASVspoof eval: SASV-EER 8.84% vs 2.42% for LR [ecapa+orig+adapt], spoof EER 13.86% vs 3.42%; partly offset by the per-utterance synthetic-speech gate S6 (results/policy_eval.json). LR over GB [ecapa+adapt] (8.67%, overlapping CI): the runtime supports LR only and its coefficients can be inspected."
+}

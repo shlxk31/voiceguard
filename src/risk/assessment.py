@@ -1,58 +1,66 @@
 """
 risk/assessment.py
 
-The central risk assessment: turns every layer's output into ONE of five
-verdicts, by an ordered list of explicit rules.
+Turns one utterance's evidence into a verdict, in two strictly separate
+stages:
 
-    AUTHENTICATED                     evidence clears the bar for this stake
-    ADDITIONAL VERIFICATION REQUIRED  evidence favours the user but not by enough
+  1. DETERMINISTIC SAFEGUARDS -- conditions under which no learned score may
+     be trusted or acted on. Each exists for a stated reason, and none of
+     them can be overridden by a high fusion score.
+  2. LEARNED DECISION -- the trained fusion model's calibrated LLR compared
+     with two thresholds fixed on validation data (risk/fusion.py).
+
+Verdicts:
+    AUTHENTICATED                     fused evidence >= accept threshold
+    ADDITIONAL VERIFICATION REQUIRED  between the thresholds -> spoken digit challenge
+    REJECTED                          fused evidence < reject threshold, or a
+                                      failed safeguard that is not an attack signal
+    SUSPICIOUS ACTIVITY               a safeguard that IS an attack signal (replay)
     INSUFFICIENT AUDIO QUALITY        the recording cannot support a decision
-    REJECTED                          the voice is not the enrolled user's
-    SUSPICIOUS ACTIVITY               specific evidence of an attack
 
-WHY RULES ON TOP OF THE FUSED SCORE, AND NOT JUST THE FUSED SCORE
-risk/engine.py already fuses calibrated LLRs by the weakest-link rule and
-compares the result with a cost-derived threshold. That is kept unchanged as
-rule R7-R9 below. What it cannot do on its own is say WHY, and three
-distinctions matter operationally:
+There is no transaction amount anywhere in this file. The earlier design
+scaled the thresholds with a rupee "stake"; it was removed because the
+thresholds must come from measured error rates, and a stake-dependent
+threshold had no validation data behind it (at Rs.100 it authenticated half
+of the impostors in tests/eval_live_system.py).
 
- 1. Bad audio is not an attack. A half-second or clipped recording drives L1
-    and L3 to extreme values; a fused score cannot tell that apart from a
-    deepfake. The integrity layer can, so it is consulted first.
- 2. Attack evidence must not depend on the stake. Under the cost policy
-    alone, a synthetic voice asking to "turn off the lights" (low stake, low
-    bar) could be challenged or even allowed. A replayed or synthetic
-    recording is an attack whatever it asks for, so those layers act as
-    GATES that fire independently of the threshold.
- 3. "Not convinced" and "convinced it is an attack" are different answers.
-    The original policy denied whenever the fused LLR fell below tau_deny,
-    which for a high stake is a POSITIVE number: a genuine user whose evidence
-    favoured them (LLR +0.5) was denied outright at Rs.75,000 and never offered
-    the challenge. Denying is only justified when the evidence actually
-    favours an attack (LLR < 0). Above zero, a challenge -- which produces NEW
-    evidence, and a random prompt no recording can contain -- is strictly
-    better for the genuine user and no better for an attacker.
-
-WHERE EACH NUMBER COMES FROM
-  * GATE_LLR = -2.3 (10:1 in favour of attack). Calibration, not this file,
-    decides how often a layer can reach it: a layer whose raw score is
-    unreliable on live audio (L2) gets flat calibrated LLRs and rarely can.
-    tools/fit_live_calibrators.py reports each gate's measured false-alarm
-    rate on held-out genuine audio.
-  * tau_allow / tau_deny: risk/policy.py (Bayes-risk derivation, cited there).
-  * MAX_CHALLENGE_ROUNDS = 2: two fresh utterances is the most a voice-only
-    flow should ask for; beyond that the honest answer is another factor.
-
-A high speaker similarity can never override an attack gate: the gates are
-evaluated before the policy, and the policy uses the minimum over layers.
+SAFEGUARDS, AND WHY EACH ONE EXISTS
+  S1 replay        The exact recording was presented before. A live
+                   utterance is never identical to an earlier one (closest
+                   distinct pair in the archive: cosine 0.93; re-submissions:
+                   1.000). Replay is absent from the fusion's training data
+                   (ASVspoof LA has none), so the fusion cannot be trusted to
+                   see it; this check does not need to.
+  S2 audio quality The integrity layer says the clip is unusable (too little
+                   speech, clipped, silent). Every model's output on such
+                   audio is meaningless, and asking again costs the user a few
+                   seconds; calling it an attack would be wrong.
+  S3 model failure A mandatory input to the fusion is missing because a model
+                   failed. Missing evidence is never treated as success: the
+                   attempt fails closed.
+  S4 challenge     The random digits were not spoken (challenge path only).
+  S6 synthetic     The adapted AASIST alone gives 10:1 odds of synthetic speech
+                   for THIS utterance (the gate enrolment already uses).
+                   Measured: 0/104 held-out browser clips gated; 66% of
+                   ASVspoof dev spoofs. Checked per utterance, so correct
+                   challenge digits or a strong voice match cannot outweigh it.
+                   On noisy audio (SNR < 12 dB) the same flag yields
+                   INSUFFICIENT AUDIO QUALITY instead: there the model flags
+                   genuine speech too, and nothing is authenticated either way.
+  S5 manipulation  L4 (when available) judges the request to be prompt
+                   injection or coercion. L4 is not in the learned fusion --
+                   there is no labelled data for it -- so it may only withhold
+                   authentication, never grant it.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .engine import Decision, DecisionEngine
-from .policy import RiskPolicy
+from ..auth.service import GATE_LLR as SPOOF_GATE_LLR
+from ..detector.integrity import SNR_DEGRADED_DB
+from .engine import Decision, LayerEvidence, LAYER_INFO
+from .fusion import FusionModel, features_from
 
 AUTHENTICATED = "AUTHENTICATED"
 REJECTED = "REJECTED"
@@ -60,149 +68,192 @@ SUSPICIOUS = "SUSPICIOUS ACTIVITY"
 INSUFFICIENT = "INSUFFICIENT AUDIO QUALITY"
 MORE_VERIFICATION = "ADDITIONAL VERIFICATION REQUIRED"
 
-#: The three-way outcome each verdict corresponds to, kept so the existing UI
-#: styling, the assistant's phrasing and the L4 history all keep working.
-OUTCOME = {AUTHENTICATED: RiskPolicy.ALLOW, MORE_VERIFICATION: RiskPolicy.CHALLENGE,
-           INSUFFICIENT: RiskPolicy.CHALLENGE, REJECTED: RiskPolicy.DENY,
-           SUSPICIOUS: RiskPolicy.DENY}
+#: Three-way outcome for the existing UI styling and assistant phrasing.
+OUTCOME = {AUTHENTICATED: "ALLOW", MORE_VERIFICATION: "CHALLENGE", INSUFFICIENT: "CHALLENGE",
+           REJECTED: "DENY", SUSPICIOUS: "DENY"}
 
-GATE_LLR = -2.3
 MAX_CHALLENGE_ROUNDS = 2
-
-_GATE_TEXT = {
-    "L3": ("synthetic_suspected", "the voice shows the artefacts of AI-generated speech"),
-    "L2": ("playback_suspected", "the audio shows loudspeaker-playback characteristics"),
-    "L4": ("manipulation_suspected", "the request reads as manipulation or prompt injection"),
-}
+#: Fusion feature -> the model in auth/signal.analyse() that produces it.
+MODEL_OF_FEATURE = {"cos": "L1_embed", "lo_adapt": "L3", "lo_orig": "L3_orig"}
+#: L4 sub-score gate: the calibrated L4 LLR at which the request is treated
+#: as manipulation. 10:1 odds; L4's calibration decides how often it is hit.
+L4_GATE_LLR = -2.3
 
 
 @dataclass
-class RuleResult:
+class Rule:
     rule: str
     fired: bool
     detail: str
     verdict: str = ""
-    event: str = ""          # security event type to log, if any
+    event: str = ""
+    kind: str = "safeguard"          # safeguard | learned
 
     def to_dict(self) -> dict:
-        return {"rule": self.rule, "fired": self.fired, "detail": self.detail,
-                "verdict": self.verdict, "event": self.event}
+        return self.__dict__.copy()
+
+
+FUSION_INFO = {
+    "name": "Fusion", "model": "Logistic regression over ECAPA + AASIST (trained, ASVspoof LA dev)",
+    "question": "All evidence combined: is this the enrolled user, speaking, for real?",
+    "threat": "Impostor and synthetic speech, jointly", "score_label": "fused LLR",
+}
 
 
 class RiskAssessor:
-    def __init__(self, engine: DecisionEngine, gate_llr: float = GATE_LLR):
-        self.engine = engine
-        self.gate_llr = gate_llr
+    def __init__(self, fusion: FusionModel, calibrators: dict):
+        """`calibrators` give each layer's own LLR for DISPLAY only; the
+        decision uses the fusion model."""
+        self.fusion = fusion
+        self.cal = calibrators
 
-    def assess(self, raw_scores: dict, stake: float, *, integrity=None,
-               replay: dict | None = None, prior_llr: float | None = None,
+    def _evidence(self, raw: dict, fused: float | None) -> list[LayerEvidence]:
+        ev = []
+        for lid, info in LAYER_INFO.items():
+            s, cal = raw.get(lid), self.cal.get(lid)
+            used = {"L1": "cos", "L3": "lo_adapt"}.get(lid) in self.fusion.features
+            note = ("" if lid in ("L1", "L3") else
+                    "reported, not used by the fusion (no labelled training data)" if lid == "L2" else
+                    "can only withhold authentication (no labelled training data)")
+            if s is None or cal is None:
+                ev.append(LayerEvidence(lid, info["name"], info["model"], info["question"],
+                                        info["threat"], info["score_label"], False,
+                                        unavailable_reason="no score for this request"))
+                continue
+            llr = float(cal.llr(float(s)))
+            reading = cal.odds_statement(float(s)) + (f" · {note}" if note else "")
+            ev.append(LayerEvidence(lid, info["name"], info["model"], info["question"],
+                                    info["threat"], info["score_label"], True, float(s), llr,
+                                    1.0, llr if used else 0.0, reading))
+        if fused is not None:
+            ev.append(LayerEvidence("F", FUSION_INFO["name"], FUSION_INFO["model"],
+                                    FUSION_INFO["question"], FUSION_INFO["threat"],
+                                    FUSION_INFO["score_label"], True, fused, fused, 1.0, fused,
+                                    f"decision input · accept >= {self.fusion.thresholds.tau_allow:+.2f}, "
+                                    f"reject < {self.fusion.thresholds.tau_deny:+.2f}"))
+        return ev
+
+    def assess(self, raw: dict, *, l3_orig: float | None, integrity, replay: dict | None,
+               model_errors: list | None = None, prior_llrs: list[float] | None = None,
                challenge_ok: bool | None = None, challenge_detail: str = "",
                rounds_done: int = 0) -> Decision:
         """
-        raw_scores   per-layer native scores (None = layer unavailable)
-        stake        Rs. at stake, from risk/stake.py -- never chosen by the user
-        integrity    detector.integrity.IntegrityReport
-        replay       a match from ProfileStore.find_replay, or None
-        prior_llr    evidence carried from earlier utterances (challenge path)
-        challenge_ok whether the challenge prompt was spoken correctly
-        rounds_done  challenge rounds already completed for this request
+        raw        {"L1": cosine, "L2": P(playback), "L3": P(spoof, adapted), "L4": normality}
+        l3_orig    P(spoof) from the original AASIST checkpoint
+        prior_llrs fused LLRs of earlier utterances in this request (challenge path)
         """
-        d = self.engine.decide(raw_scores, stake)
-        own = d.fused_llr
-        total = own + (prior_llr or 0.0) if prior_llr is not None else own
-        t = self.engine.policy.thresholds(stake)
-        d.fused_llr, d.thresholds = total, t
-        llr = {e.layer_id: e.llr for e in d.evidence if e.available}
-        rules: list[RuleResult] = []
-
-        def gate(rule, cond, detail, verdict, event=""):
-            r = RuleResult(rule, bool(cond), detail, verdict if cond else "", event if cond else "")
-            rules.append(r)
-            return r.fired
-
+        t = self.fusion.thresholds
+        rules: list[Rule] = []
         verdict = None
-        # R1 -- the exact recording has been presented before.
-        if gate("R1 replay", replay is not None,
-                (f"this exact recording was already presented ({replay['match']}, "
-                 f"cosine {replay['similarity']:.3f}, first seen {replay['ts'][:19]})")
-                if replay else "no previous presentation of this recording",
-                SUSPICIOUS, "replay_detected"):
+
+        def fire(rule, cond, detail, v, event=""):
+            rules.append(Rule(rule, bool(cond), detail, v if cond else "", event if cond else ""))
+            return bool(cond)
+
+        # ------------------------------------------------- safeguards --
+        if fire("S1 replay", replay is not None,
+                (f"this exact recording was already presented ({replay['match']}, cosine "
+                 f"{replay['similarity']:.3f}, first seen {replay['ts'][:19]})") if replay
+                else "no previous presentation of this recording", SUSPICIOUS, "replay_detected"):
             verdict = SUSPICIOUS
-        # R0 -- nothing measured on unusable audio is trustworthy.
-        elif gate("R0 audio quality", integrity is not None and not integrity.usable,
+        elif fire("S2 audio quality", integrity is not None and not integrity.usable,
                   "; ".join(integrity.problems) if integrity is not None and not integrity.usable
                   else "recording is usable", INSUFFICIENT):
             verdict = INSUFFICIENT
-        # R2 -- the random challenge prompt was not spoken.
-        elif gate("R2 challenge prompt", challenge_ok is False,
-                  challenge_detail or "challenge prompt not required", REJECTED,
-                  "challenge_failed"):
-            verdict = REJECTED
-        else:
-            # R3-R5 -- attack-specific gates, independent of the stake.
-            for lid in ("L3", "L2", "L4"):
-                ev, text = _GATE_TEXT[lid]
-                v = llr.get(lid)
-                if gate(f"R{3 + ('L3', 'L2', 'L4').index(lid)} {lid} gate",
-                        v is not None and v <= self.gate_llr,
-                        (f"{text} (LLR {v:+.2f} <= {self.gate_llr})" if v is not None and v <= self.gate_llr
-                         else f"{lid} {'LLR %+.2f' % v if v is not None else 'unavailable'}"),
-                        SUSPICIOUS, ev):
-                    verdict = SUSPICIOUS
-                    break
+
+        feats = features_from(raw.get("L1"), l3_orig, raw.get("L3"),
+                              integrity.speech_s if integrity is not None else None,
+                              integrity.snr_db if integrity is not None else None)
+        fused = None
+        # Only failures of models the fusion consumes block the decision; a
+        # display-only model (L2, a non-fused AASIST) failing is reported, not fatal.
+        mandatory = {MODEL_OF_FEATURE[f] for f in self.fusion.features if f in MODEL_OF_FEATURE}
+        model_errors = [e for e in (model_errors or []) if e.split(":")[0] in mandatory]
         if verdict is None:
-            v1 = llr.get("L1")
-            # R6 -- identity mismatch: the voice is not the enrolled user's.
-            if gate("R6 identity", v1 is not None and v1 <= self.gate_llr,
-                    (f"the voice does not match the enrolled voiceprint (L1 LLR {v1:+.2f})"
-                     if v1 is not None and v1 <= self.gate_llr else
-                     f"L1 LLR {v1:+.2f}" if v1 is not None else "no voiceprint evidence"),
-                    REJECTED, "identity_mismatch"):
+            miss = self.fusion.missing(feats)
+            if fire("S3 model failure", bool(miss) or bool(model_errors),
+                    (f"mandatory evidence unavailable ({', '.join(miss) or 'model error'}"
+                     + (f"; {'; '.join(model_errors)}" if model_errors else "") + "); failing closed")
+                    if (miss or model_errors) else "all mandatory models produced output",
+                    REJECTED, "model_failure"):
                 verdict = REJECTED
-        if verdict is None:
-            weakest = min((e for e in d.evidence if e.available),
-                          key=lambda e: e.contribution, default=None)
-            wid = weakest.layer_id if weakest else ""
-            flags = list(integrity.flags) if integrity is not None else []
-            degraded = integrity is not None and integrity.quality == "degraded"
-            # R7 -- enough evidence for this stake.
-            if gate("R7 policy allow", total >= t.tau_allow and not flags,
-                    f"evidence {total:+.2f} >= {t.tau_allow:.2f} required for a "
-                    f"Rs.{stake:,.0f} stake" + (" (combined over utterances)" if prior_llr is not None else ""),
-                    AUTHENTICATED):
-                verdict = AUTHENTICATED
-            # R8 -- evidence actually favours an attack, and is below tau_deny.
-            elif gate("R8 policy deny", total < t.tau_deny and total < 0,
-                      f"evidence {total:+.2f} favours an attack and is below {t.tau_deny:.2f}; "
-                      f"weakest layer {wid}",
-                      REJECTED if wid == "L1" else SUSPICIOUS,
-                      "identity_mismatch" if wid == "L1" else "weak_attack_evidence"):
-                verdict = REJECTED if wid == "L1" else SUSPICIOUS
-            # R9 -- uncertain identity on poor audio: ask for a better recording.
-            elif gate("R9 re-record", degraded and wid == "L1" and prior_llr is None,
-                      "voice match is inconclusive and the recording is degraded ("
-                      + "; ".join(integrity.problems if integrity is not None else []) + ")",
-                      INSUFFICIENT):
-                verdict = INSUFFICIENT
-            # R10 -- otherwise ask for more evidence, while rounds remain.
             else:
-                why = (f"integrity anomaly: {flags[0]}" if flags and total >= t.tau_allow else
-                       f"evidence {total:+.2f} is below the {t.tau_allow:.2f} needed for a "
-                       f"Rs.{stake:,.0f} stake")
+                fused = self.fusion.llr(feats)
+        l3_llr = (float(self.cal["L3"].llr(raw["L3"]))
+                  if raw.get("L3") is not None and "L3" in self.cal else None)
+        synthetic = l3_llr is not None and l3_llr <= SPOOF_GATE_LLR
+        # On noisy audio the adapted AASIST calls genuine speech synthetic
+        # (tests/eval_live_system.py: 25/28 genuine clips at 0 dB SNR), so there
+        # the verdict is "re-record". Nothing is authenticated either way.
+        noisy = integrity is not None and integrity.snr_db < SNR_DEGRADED_DB
+        if verdict is None and fire(
+                "S6 synthetic speech", synthetic,
+                "adapted AASIST unavailable" if l3_llr is None else
+                f"adapted AASIST calibrated LLR {l3_llr:+.2f} {'<=' if synthetic else '>'} gate "
+                f"{SPOOF_GATE_LLR:+.1f} (10:1 odds synthetic, checked per utterance)"
+                + (f"; audio too noisy ({integrity.snr_db:.0f} dB) to trust this, re-record"
+                   if synthetic and noisy else ""),
+                INSUFFICIENT if noisy else SUSPICIOUS,
+                "synthetic_suspected_noisy" if noisy else "synthetic_suspected"):
+            verdict = INSUFFICIENT if noisy else SUSPICIOUS
+        if verdict is None and fire("S4 challenge prompt", challenge_ok is False,
+                                    challenge_detail or "no challenge prompt required",
+                                    REJECTED, "challenge_failed"):
+            verdict = REJECTED
+
+        l4 = raw.get("L4")
+        l4_llr = float(self.cal["L4"].llr(l4)) if l4 is not None and "L4" in self.cal else None
+        manip = l4_llr is not None and l4_llr <= L4_GATE_LLR
+        rules.append(Rule("S5 manipulation", manip,
+                          f"L4 judges the request manipulative (LLR {l4_llr:+.2f})" if manip
+                          else ("L4 unavailable" if l4_llr is None else f"L4 LLR {l4_llr:+.2f}"),
+                          "", "manipulation_suspected" if manip else ""))
+
+        # -------------------------------------------- learned decision --
+        combined = fused
+        if verdict is None:
+            history = list(prior_llrs or [])
+            combined = sum(history + [fused]) / (len(history) + 1)
+            over = " (mean over utterances in this request)" if history else ""
+            if fire("F reject", combined < t.tau_deny,
+                    f"fused evidence {combined:+.2f} < reject threshold {t.tau_deny:+.2f}{over}",
+                    REJECTED, "fusion_rejected"):
+                verdict = REJECTED
+            elif fused < t.tau_deny and history:
+                fire("F reject (challenge utterance)", True,
+                     f"the challenge utterance alone is below the reject threshold ({fused:+.2f})",
+                     REJECTED, "fusion_rejected")
+                verdict = REJECTED
+            elif combined >= t.tau_allow and not manip and not (integrity and integrity.flags):
+                fire("F accept", True, f"fused evidence {combined:+.2f} >= accept threshold "
+                     f"{t.tau_allow:+.2f}{over}", AUTHENTICATED)
+                verdict = AUTHENTICATED
+            else:
+                why = (f"request flagged as manipulative by L4" if manip and combined >= t.tau_allow else
+                       f"integrity anomaly: {integrity.flags[0]}" if integrity and integrity.flags
+                       and combined >= t.tau_allow else
+                       f"fused evidence {combined:+.2f} is between the reject ({t.tau_deny:+.2f}) "
+                       f"and accept ({t.tau_allow:+.2f}) thresholds{over}")
                 if rounds_done >= MAX_CHALLENGE_ROUNDS:
                     why += f"; {MAX_CHALLENGE_ROUNDS} challenge rounds used, a non-voice factor is needed"
-                gate("R10 more evidence", True, why, MORE_VERIFICATION)
+                fire("F uncertain", True, why, MORE_VERIFICATION)
                 verdict = MORE_VERIFICATION
+        for r in rules:
+            if r.rule.startswith("F "):
+                r.kind = "learned"
 
+        d = Decision(outcome=OUTCOME[verdict], amount=0.0,
+                     fused_llr=float(combined) if combined is not None else 0.0,
+                     thresholds=t, evidence=self._evidence(raw, fused), fusion_rule="trained-LR")
         d.verdict = verdict
-        d.outcome = OUTCOME[verdict]
         d.rules = [r.to_dict() for r in rules]
-        d.reasons = [r.to_dict() for r in rules if r.fired]
+        d.reasons = [r.to_dict() for r in rules if r.fired and r.verdict]
         d.integrity = integrity.to_dict() if integrity is not None else None
         d.replay = replay
+        d.this_utterance_llr = fused
+        d.features = feats
         return d
 
     @staticmethod
     def can_challenge(d: Decision, rounds_done: int) -> bool:
-        """A challenge is offered only for the 'more evidence' verdict."""
         return d.verdict == MORE_VERIFICATION and rounds_done < MAX_CHALLENGE_ROUNDS

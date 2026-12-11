@@ -1,0 +1,2228 @@
+{
+ "base_default": {
+  "clean": {
+   "n": 72,
+   "pass_rate": 0.9027777777777778,
+   "exact_rate": 0.9027777777777778,
+   "false_accept_rate": 0.0
+  },
+  "noise15": {
+   "n": 72,
+   "pass_rate": 0.9166666666666666,
+   "exact_rate": 0.8888888888888888,
+   "false_accept_rate": 0.0
+  },
+  "per_voice_pass": {
+   "Aman": 0.5833333333333334,
+   "Rishi": 0.9166666666666666,
+   "Daniel": 1.0,
+   "Karen": 1.0,
+   "Samantha": 0.9583333333333334,
+   "Tessa": 1.0
+  },
+  "failures": [
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "68084",
+    "heard": "Here a cool post-eminent mighter fill add, SIPHP Sahissing Washington 0A."
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "68084",
+    "heard": "Here I can post a minute might of ill add, SIPHP Sahissing Washington P-0A."
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "56290",
+    "heard": "29-0"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "56290",
+    "heard": "2900"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "23541",
+    "heard": "Offbeat Acting Mukhumper A1"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "23541",
+    "heard": "of the acting will compare a one."
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "78136",
+    "heard": "Pishar Vanijandilan 136"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "78136",
+    "heard": "P-Char-Wan-E-J-D-L-N-1-3-6"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "81036",
+    "heard": "of Pofel Polami 10."
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "81036",
+    "heard": "What's the full army 1-0?"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "42918",
+    "heard": "First 2, 9, 1, 8"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "46660",
+    "heard": "4 6 6 0"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "46660",
+    "heard": "4 6 6 0"
+   }
+  ],
+  "false_accepts": [],
+  "rows": [
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "68084",
+    "heard": "Here a cool post-eminent mighter fill add, SIPHP Sahissing Washington 0A.",
+    "wrong_expected": "77700"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "68084",
+    "heard": "Here I can post a minute might of ill add, SIPHP Sahissing Washington P-0A.",
+    "wrong_expected": "55535"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "56290",
+    "heard": "29-0",
+    "wrong_expected": "96827"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "56290",
+    "heard": "2900",
+    "wrong_expected": "67311"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "23541",
+    "heard": "Offbeat Acting Mukhumper A1",
+    "wrong_expected": "07958"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "23541",
+    "heard": "of the acting will compare a one.",
+    "wrong_expected": "36462"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "00019",
+    "heard": "0,0019.",
+    "wrong_expected": "77084"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "00019",
+    "heard": "0 0 0 1 9",
+    "wrong_expected": "86278"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "16722",
+    "heard": "1 6 7 2 2",
+    "wrong_expected": "62271"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "16722",
+    "heard": "1 6 7 2 2",
+    "wrong_expected": "16611"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "42918",
+    "heard": "42918",
+    "wrong_expected": "18773"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "42918",
+    "heard": "42918",
+    "wrong_expected": "59020"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "78136",
+    "heard": "Pishar Vanijandilan 136",
+    "wrong_expected": "37260"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "78136",
+    "heard": "P-Char-Wan-E-J-D-L-N-1-3-6",
+    "wrong_expected": "09186"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "46660",
+    "heard": "4 6 6 6 0.",
+    "wrong_expected": "74378"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "46660",
+    "heard": "4, 6, 6, 6, 0.",
+    "wrong_expected": "39257"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "95923",
+    "heard": "9.5.923",
+    "wrong_expected": "98849"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "95923",
+    "heard": "9.5.923",
+    "wrong_expected": "08930"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "81036",
+    "heard": "of Pofel Polami 10.",
+    "wrong_expected": "90185"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "81036",
+    "heard": "What's the full army 1-0?",
+    "wrong_expected": "12390"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "18325",
+    "heard": "1 8 3 2 5",
+    "wrong_expected": "77636"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "18325",
+    "heard": "1 8 3 2 5",
+    "wrong_expected": "41359"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "88830",
+    "heard": "88830",
+    "wrong_expected": "37297"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "88830",
+    "heard": "88830",
+    "wrong_expected": "29788"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "68084",
+    "heard": "6 8 0 8 4",
+    "wrong_expected": "99886"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "68084",
+    "heard": "6, 8, 0, 8, 4",
+    "wrong_expected": "74947"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "56290",
+    "heard": "5 6 2 9 0",
+    "wrong_expected": "43150"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "56290",
+    "heard": "5, 6, 2, 9, 0",
+    "wrong_expected": "67589"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "23541",
+    "heard": "2, 3, 5, 4, 1.",
+    "wrong_expected": "71335"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "23541",
+    "heard": "2, 3, 5, 4, 1",
+    "wrong_expected": "87920"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "00019",
+    "heard": "0, 0, 0, 1, 9.",
+    "wrong_expected": "61882"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "00019",
+    "heard": "0 0 0 1 9",
+    "wrong_expected": "02283"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "16722",
+    "heard": "1, 6, 7, 2, 2",
+    "wrong_expected": "95591"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "16722",
+    "heard": "1, 6, 7, 2, 2",
+    "wrong_expected": "39547"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "42918",
+    "heard": "4 2 9 1 8",
+    "wrong_expected": "61078"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "42918",
+    "heard": "First 2, 9, 1, 8",
+    "wrong_expected": "11664"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "78136",
+    "heard": "7, 8, 1, 3, 6",
+    "wrong_expected": "21694"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "78136",
+    "heard": "7, 8, 1, 3, 6",
+    "wrong_expected": "05885"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "46660",
+    "heard": "4 6 6 0",
+    "wrong_expected": "16107"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "46660",
+    "heard": "4, 6, 6, 6, 0.",
+    "wrong_expected": "39038"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "95923",
+    "heard": "9, 5, 9, 2, 3.",
+    "wrong_expected": "75719"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "95923",
+    "heard": "9, 5, 9, 2, 3",
+    "wrong_expected": "15129"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "81036",
+    "heard": "8 1 0 3 6",
+    "wrong_expected": "68935"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "81036",
+    "heard": "81036",
+    "wrong_expected": "52622"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "18325",
+    "heard": "1, 8, 3, 2, 5",
+    "wrong_expected": "99176"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "18325",
+    "heard": "1, 8, 3, 2, 5",
+    "wrong_expected": "67350"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "88830",
+    "heard": "8 8 8 3 0",
+    "wrong_expected": "46797"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "88830",
+    "heard": "8 8 8 3 0",
+    "wrong_expected": "04867"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "68084",
+    "heard": "6 8 0 8 4",
+    "wrong_expected": "34733"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "68084",
+    "heard": "6, 8, 0, 8, 4",
+    "wrong_expected": "85732"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "56290",
+    "heard": "5 6 2 9 0.",
+    "wrong_expected": "34076"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "56290",
+    "heard": "5, 6, 2, 9, 0.",
+    "wrong_expected": "96503"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "23541",
+    "heard": "2, 3, 5, 4, 1",
+    "wrong_expected": "28088"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "23541",
+    "heard": "2, 3, 5, 4, 1.",
+    "wrong_expected": "02972"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "00019",
+    "heard": "0 0 0 1 9",
+    "wrong_expected": "67885"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "00019",
+    "heard": "0, 0, 0, 1, 9.",
+    "wrong_expected": "47446"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "16722",
+    "heard": "1, 6, 7, 2, 2.",
+    "wrong_expected": "89014"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "16722",
+    "heard": "1, 6, 7, 2, 2.",
+    "wrong_expected": "51119"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "42918",
+    "heard": "4, 2, 9, 1, 8",
+    "wrong_expected": "80499"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "42918",
+    "heard": "4, 2, 9, 1, 8.",
+    "wrong_expected": "78546"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "78136",
+    "heard": "7, 8, 1, 3, 6",
+    "wrong_expected": "23223"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "78136",
+    "heard": "7, 8, 1, 3, 6",
+    "wrong_expected": "84002"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "46660",
+    "heard": "4 6 6 6 0.",
+    "wrong_expected": "78377"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "46660",
+    "heard": "4, 6, 6, 6, 0",
+    "wrong_expected": "80385"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "95923",
+    "heard": "9, 5, 9, 2, 3",
+    "wrong_expected": "28984"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "95923",
+    "heard": "9, 5, 9, 2, 3",
+    "wrong_expected": "45576"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "81036",
+    "heard": "8, 1, 0, 3, 6.",
+    "wrong_expected": "87220"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "81036",
+    "heard": "81036",
+    "wrong_expected": "26281"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "18325",
+    "heard": "1, 8, 3, 2, 5",
+    "wrong_expected": "68683"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "18325",
+    "heard": "1, 8, 3, 2, 5",
+    "wrong_expected": "41038"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "88830",
+    "heard": "8883-0.",
+    "wrong_expected": "55758"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "88830",
+    "heard": "H H H H 3 0",
+    "wrong_expected": "61261"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "68084",
+    "heard": "6 8 0 8 4",
+    "wrong_expected": "06849"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "68084",
+    "heard": "8, 6, 8, 0, 8, 4",
+    "wrong_expected": "42766"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "56290",
+    "heard": "5, 6, 2, 9, 0.",
+    "wrong_expected": "57890"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "56290",
+    "heard": "5 6 2 9 0",
+    "wrong_expected": "77099"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "23541",
+    "heard": "2, 3, 5, 4, 1",
+    "wrong_expected": "53500"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "23541",
+    "heard": "2, 3, 5, 4, 1",
+    "wrong_expected": "58707"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "00019",
+    "heard": "0, 0, 0, 1, 9.",
+    "wrong_expected": "43925"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "00019",
+    "heard": "0, 0, 0, 1, 9.",
+    "wrong_expected": "02947"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "16722",
+    "heard": "1, 6, 7, 2, 2.",
+    "wrong_expected": "21082"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "16722",
+    "heard": "1, 6, 7, 2, 2",
+    "wrong_expected": "57590"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "42918",
+    "heard": "4, 2, 9, 1, 8",
+    "wrong_expected": "13689"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "42918",
+    "heard": "4, 2, 9, 1, 8",
+    "wrong_expected": "87762"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "78136",
+    "heard": "7, 8, 1, 3, 6",
+    "wrong_expected": "10607"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "78136",
+    "heard": "7, 8, 1, 3, 6",
+    "wrong_expected": "81457"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "46660",
+    "heard": "4 6 6 6 0",
+    "wrong_expected": "24254"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "46660",
+    "heard": "4, 6, 6, 6, 0.",
+    "wrong_expected": "30522"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "95923",
+    "heard": "9, 5, 9, 2, 3",
+    "wrong_expected": "13445"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "95923",
+    "heard": "9, 5, 9, 2, 3",
+    "wrong_expected": "93690"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "81036",
+    "heard": "8 1 0 3 6",
+    "wrong_expected": "75680"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "81036",
+    "heard": "8, 1, 0, 3, 6",
+    "wrong_expected": "16228"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "18325",
+    "heard": "1, 8, 3, 2, 5",
+    "wrong_expected": "58186"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "18325",
+    "heard": "1, 8, 3, 2, 5",
+    "wrong_expected": "20136"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "88830",
+    "heard": "8 8 8 3 0",
+    "wrong_expected": "32824"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "88830",
+    "heard": "8 8 8 3 0",
+    "wrong_expected": "84778"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "68084",
+    "heard": "6 8 0 8 4",
+    "wrong_expected": "12887"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "68084",
+    "heard": "6, 8, 0, 8, 4",
+    "wrong_expected": "96039"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "56290",
+    "heard": "5, 6, 2, 9, 0.",
+    "wrong_expected": "07754"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "56290",
+    "heard": "5, 6, 2, 9, 0.",
+    "wrong_expected": "96684"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "23541",
+    "heard": "2, 3, 5, 4, 1",
+    "wrong_expected": "99880"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "23541",
+    "heard": "Two, three, five, four, one.",
+    "wrong_expected": "60535"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "00019",
+    "heard": "0, 0, 0, 1, 9",
+    "wrong_expected": "63420"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "00019",
+    "heard": "0, 0, 0, 1, 9.",
+    "wrong_expected": "38633"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "16722",
+    "heard": "1, 6, 7, 2, 2,",
+    "wrong_expected": "13751"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "16722",
+    "heard": "1, 6, 7, 2, 2",
+    "wrong_expected": "83257"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "42918",
+    "heard": "4, 2, 9, 1, 8.",
+    "wrong_expected": "10672"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "42918",
+    "heard": "4, 2, 9, 1, 8.",
+    "wrong_expected": "76807"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "78136",
+    "heard": "7, 8, 1, 3, 6",
+    "wrong_expected": "09352"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "78136",
+    "heard": "7, 8, 1, 3, 6",
+    "wrong_expected": "36968"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "46660",
+    "heard": "4 6 6 0",
+    "wrong_expected": "86667"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "46660",
+    "heard": "4, 6, 6, 6, 0.",
+    "wrong_expected": "07367"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "95923",
+    "heard": "9, 5, 9, 2, 3",
+    "wrong_expected": "08779"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "95923",
+    "heard": "9, 5, 9, 2, 3",
+    "wrong_expected": "89884"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "81036",
+    "heard": "8, 1, 0, 3, 6",
+    "wrong_expected": "29432"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "81036",
+    "heard": "A-1-0-3-6",
+    "wrong_expected": "65567"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "18325",
+    "heard": "1, 8, 3, 2, 5",
+    "wrong_expected": "68783"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "18325",
+    "heard": "1, 8, 3, 2, 5",
+    "wrong_expected": "45330"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "88830",
+    "heard": "8, 8, 8, 3, 0.",
+    "wrong_expected": "38759"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "88830",
+    "heard": "A A A 3 0",
+    "wrong_expected": "24063"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "68084",
+    "heard": "6, 8, 0, 8, 4",
+    "wrong_expected": "71656"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "68084",
+    "heard": "6, 8, 0, 8, 4",
+    "wrong_expected": "96262"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "56290",
+    "heard": "5 6 2 9 0.",
+    "wrong_expected": "72792"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "56290",
+    "heard": "5 6 2 9 0",
+    "wrong_expected": "44036"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "23541",
+    "heard": "2, 3, 5, 4, 1",
+    "wrong_expected": "09160"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "23541",
+    "heard": "2, 3, 5, 4, 1.",
+    "wrong_expected": "36783"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "00019",
+    "heard": "0, 0, 0, 1, 9.",
+    "wrong_expected": "59274"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "00019",
+    "heard": "0, 0, 0, 1, 9.",
+    "wrong_expected": "21508"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "16722",
+    "heard": "1, 6, 7, 2, 2",
+    "wrong_expected": "66579"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "16722",
+    "heard": "1, 6, 7, 2, 2",
+    "wrong_expected": "84148"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "42918",
+    "heard": "4, 2, 9, 1, 8",
+    "wrong_expected": "77295"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "42918",
+    "heard": "4, 2, 9, 1, 8.",
+    "wrong_expected": "43950"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "78136",
+    "heard": "7 8 1 3 6",
+    "wrong_expected": "28389"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "78136",
+    "heard": "7, 8, 1, 3, 6",
+    "wrong_expected": "42728"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "46660",
+    "heard": "4, 6, 6, 6, 0.",
+    "wrong_expected": "47089"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "46660",
+    "heard": "46660",
+    "wrong_expected": "91400"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "95923",
+    "heard": "9, 5, 9, 2, 3.",
+    "wrong_expected": "00659"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "95923",
+    "heard": "9, 5, 9, 2, 3",
+    "wrong_expected": "03031"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "81036",
+    "heard": "81036",
+    "wrong_expected": "70468"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "81036",
+    "heard": "81036",
+    "wrong_expected": "60704"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "18325",
+    "heard": "1, 8, 3, 2, 5",
+    "wrong_expected": "22652"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "18325",
+    "heard": "1, 8, 3, 2, 5",
+    "wrong_expected": "40673"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "88830",
+    "heard": "88830",
+    "wrong_expected": "61914"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "88830",
+    "heard": "88830",
+    "wrong_expected": "22051"
+   }
+  ]
+ },
+ "base_beam5_prompt": {
+  "clean": {
+   "n": 72,
+   "pass_rate": 0.9305555555555556,
+   "exact_rate": 0.9305555555555556,
+   "false_accept_rate": 0.0
+  },
+  "noise15": {
+   "n": 72,
+   "pass_rate": 0.8888888888888888,
+   "exact_rate": 0.8888888888888888,
+   "false_accept_rate": 0.0
+  },
+  "per_voice_pass": {
+   "Aman": 0.5833333333333334,
+   "Rishi": 0.9583333333333334,
+   "Daniel": 0.9583333333333334,
+   "Karen": 1.0,
+   "Samantha": 0.9583333333333334,
+   "Tessa": 1.0
+  },
+  "failures": [
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "68084",
+    "heard": "Here could post a minute might of illad, SIPHP Sahissing Washington Zero A."
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "68084",
+    "heard": "Here it will post a minute might of ill add, SIPHP Sahissing's Washington P-0A."
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "56290",
+    "heard": "29-0."
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "56290",
+    "heard": "29-0."
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "23541",
+    "heard": "Up of B acting, we'll compare a one."
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "23541",
+    "heard": "The speaker of the acting will compare a 1."
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "78136",
+    "heard": "P-shar-wan-e-j-n-d-l-an-one-three-six."
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "78136",
+    "heard": "P-shar-wan-i-jin-dil-an-one, three, six."
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "81036",
+    "heard": "of Pofel Polami 10."
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "81036",
+    "heard": "What's up, El Polami, one-zero."
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "42918",
+    "heard": "1, 2, 9, 1, if..."
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "56290",
+    "heard": "Six, two, nine, zero."
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "56290",
+    "heard": "Six, two, nine, zero."
+   }
+  ],
+  "false_accepts": [],
+  "rows": [
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "68084",
+    "heard": "Here could post a minute might of illad, SIPHP Sahissing Washington Zero A.",
+    "wrong_expected": "77700"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "68084",
+    "heard": "Here it will post a minute might of ill add, SIPHP Sahissing's Washington P-0A.",
+    "wrong_expected": "55535"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "56290",
+    "heard": "29-0.",
+    "wrong_expected": "96827"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "56290",
+    "heard": "29-0.",
+    "wrong_expected": "67311"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "23541",
+    "heard": "Up of B acting, we'll compare a one.",
+    "wrong_expected": "07958"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "23541",
+    "heard": "The speaker of the acting will compare a 1.",
+    "wrong_expected": "36462"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "00019",
+    "heard": "Zero, zero, zero, one, nine.",
+    "wrong_expected": "77084"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "00019",
+    "heard": "0, 0, 0, 1, 9.",
+    "wrong_expected": "86278"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "16722",
+    "heard": "One, six, seven, two, two.",
+    "wrong_expected": "62271"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "16722",
+    "heard": "One, six, seven, two, two.",
+    "wrong_expected": "16611"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "42918",
+    "heard": "Four, two, nine, one eight.",
+    "wrong_expected": "18773"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "42918",
+    "heard": "Four, two, nine, one eight.",
+    "wrong_expected": "59020"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "78136",
+    "heard": "P-shar-wan-e-j-n-d-l-an-one-three-six.",
+    "wrong_expected": "37260"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "78136",
+    "heard": "P-shar-wan-i-jin-dil-an-one, three, six.",
+    "wrong_expected": "09186"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "46660",
+    "heard": "Four, six, six, six, zero.",
+    "wrong_expected": "74378"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "46660",
+    "heard": "Four, six, six, six, zero.",
+    "wrong_expected": "39257"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "95923",
+    "heard": "9, 5, 9, 2, 3.",
+    "wrong_expected": "98849"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "95923",
+    "heard": "9, 5, 9, 2, 3.",
+    "wrong_expected": "08930"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "81036",
+    "heard": "of Pofel Polami 10.",
+    "wrong_expected": "90185"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "81036",
+    "heard": "What's up, El Polami, one-zero.",
+    "wrong_expected": "12390"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "18325",
+    "heard": "1, 8, 3, 2, 5.",
+    "wrong_expected": "77636"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "18325",
+    "heard": "One, eight, three, two, five.",
+    "wrong_expected": "41359"
+   },
+   {
+    "voice": "Aman",
+    "cond": "clean",
+    "said": "88830",
+    "heard": "8, 8, 8, 3, 0.",
+    "wrong_expected": "37297"
+   },
+   {
+    "voice": "Aman",
+    "cond": "noise15",
+    "said": "88830",
+    "heard": "88830.",
+    "wrong_expected": "29788"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "68084",
+    "heard": "6, 8, 0, 8, 4.",
+    "wrong_expected": "99886"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "68084",
+    "heard": "Six, eight, zero, eight, four.",
+    "wrong_expected": "74947"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "56290",
+    "heard": "Five, six, two, nine, zero.",
+    "wrong_expected": "43150"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "56290",
+    "heard": "Five, six, two, nine, zero.",
+    "wrong_expected": "67589"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "23541",
+    "heard": "Two, three, five, four, one.",
+    "wrong_expected": "71335"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "23541",
+    "heard": "Two, three, five, four, one.",
+    "wrong_expected": "87920"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "00019",
+    "heard": "0, 0, 0, 1, 9.",
+    "wrong_expected": "61882"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "00019",
+    "heard": "0, 0, 0, 1, 9.",
+    "wrong_expected": "02283"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "16722",
+    "heard": "1, 6, 7, 2, 2.",
+    "wrong_expected": "95591"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "16722",
+    "heard": "One, six, seven, two, two.",
+    "wrong_expected": "39547"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "42918",
+    "heard": "Four, two, nine, one, eight.",
+    "wrong_expected": "61078"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "42918",
+    "heard": "1, 2, 9, 1, if...",
+    "wrong_expected": "11664"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "78136",
+    "heard": "7, 8, 1, 3, 6.",
+    "wrong_expected": "21694"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "78136",
+    "heard": "Seven, eight, one, three, six.",
+    "wrong_expected": "05885"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "46660",
+    "heard": "Four, six, six, six, zero.",
+    "wrong_expected": "16107"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "46660",
+    "heard": "Four, six, six, six, zero.",
+    "wrong_expected": "39038"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "95923",
+    "heard": "9, 5, 9, 2, 3.",
+    "wrong_expected": "75719"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "95923",
+    "heard": "9, 5, 9, 2, 3.",
+    "wrong_expected": "15129"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "81036",
+    "heard": "8, 1, 0, 3, 6.",
+    "wrong_expected": "68935"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "81036",
+    "heard": "8, one, zero, three, six.",
+    "wrong_expected": "52622"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "18325",
+    "heard": "1, 8, 3, 2, 5.",
+    "wrong_expected": "99176"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "18325",
+    "heard": "1, 8, 3, 2, 5.",
+    "wrong_expected": "67350"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "clean",
+    "said": "88830",
+    "heard": "Eight, eight, eight, three, zero.",
+    "wrong_expected": "46797"
+   },
+   {
+    "voice": "Rishi",
+    "cond": "noise15",
+    "said": "88830",
+    "heard": "Eight, eight, eight, three, zero.",
+    "wrong_expected": "04867"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "68084",
+    "heard": "6, 8, 0, 8, 4.",
+    "wrong_expected": "34733"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "68084",
+    "heard": "Six, eight, zero, eight, four.",
+    "wrong_expected": "85732"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "56290",
+    "heard": "Five, six, two, nine, zero.",
+    "wrong_expected": "34076"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "56290",
+    "heard": "Six, two, nine, zero.",
+    "wrong_expected": "96503"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "23541",
+    "heard": "2, 3, 5, 4, 1.",
+    "wrong_expected": "28088"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "23541",
+    "heard": "Two, three, five, four, one.",
+    "wrong_expected": "02972"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "00019",
+    "heard": "0, 0, 0, 1, 9.",
+    "wrong_expected": "67885"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "00019",
+    "heard": "0, 0, 0, 1, 9.",
+    "wrong_expected": "47446"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "16722",
+    "heard": "1, 6, 7, 2, 2.",
+    "wrong_expected": "89014"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "16722",
+    "heard": "1, 6, 7, 2, 2.",
+    "wrong_expected": "51119"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "42918",
+    "heard": "Four, two, nine, one, eight.",
+    "wrong_expected": "80499"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "42918",
+    "heard": "Four, two, nine, one, eight.",
+    "wrong_expected": "78546"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "78136",
+    "heard": "7-8-1-3-6.",
+    "wrong_expected": "23223"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "78136",
+    "heard": "Seven, eight, one, three, six.",
+    "wrong_expected": "84002"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "46660",
+    "heard": "Four, six, six, six, zero.",
+    "wrong_expected": "78377"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "46660",
+    "heard": "4, 6, 6, 6, 0.",
+    "wrong_expected": "80385"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "95923",
+    "heard": "9.5.9.2.3.",
+    "wrong_expected": "28984"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "95923",
+    "heard": "Nine, five, nine, two, three.",
+    "wrong_expected": "45576"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "81036",
+    "heard": "8, 1, 0, 3, 6.",
+    "wrong_expected": "87220"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "81036",
+    "heard": "8-1-0-3-6.",
+    "wrong_expected": "26281"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "18325",
+    "heard": "One, eight, three, two, five.",
+    "wrong_expected": "68683"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "18325",
+    "heard": "1, 8, 3, 2, 5.",
+    "wrong_expected": "41038"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "clean",
+    "said": "88830",
+    "heard": "8, 8, 8, 3, 0.",
+    "wrong_expected": "55758"
+   },
+   {
+    "voice": "Daniel",
+    "cond": "noise15",
+    "said": "88830",
+    "heard": "8, 8, 8, 3, 0.",
+    "wrong_expected": "61261"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "68084",
+    "heard": "Six, eight, zero, eight, four.",
+    "wrong_expected": "06849"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "68084",
+    "heard": "Six, eight, zero, eight, four.",
+    "wrong_expected": "42766"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "56290",
+    "heard": "Five, six, two, nine, zero.",
+    "wrong_expected": "57890"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "56290",
+    "heard": "5, 6, 2, 9, 0.",
+    "wrong_expected": "77099"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "23541",
+    "heard": "2, 3, 5, 4, 1.",
+    "wrong_expected": "53500"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "23541",
+    "heard": "Two, three, five, four, one.",
+    "wrong_expected": "58707"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "00019",
+    "heard": "0, 0, 0, 1, 9.",
+    "wrong_expected": "43925"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "00019",
+    "heard": "0, 0, 0, 1, 9.",
+    "wrong_expected": "02947"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "16722",
+    "heard": "One, six, seven, two, two.",
+    "wrong_expected": "21082"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "16722",
+    "heard": "One, six, seven, two, two.",
+    "wrong_expected": "57590"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "42918",
+    "heard": "Four, two, nine, one, eight.",
+    "wrong_expected": "13689"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "42918",
+    "heard": "Four, two, nine, one, eight.",
+    "wrong_expected": "87762"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "78136",
+    "heard": "7, 8, one, three, six.",
+    "wrong_expected": "10607"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "78136",
+    "heard": "7, 8, one, three, six.",
+    "wrong_expected": "81457"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "46660",
+    "heard": "Four, six, six, six, zero.",
+    "wrong_expected": "24254"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "46660",
+    "heard": "Four, six, six, six, zero.",
+    "wrong_expected": "30522"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "95923",
+    "heard": "9, 5, 9, 2, 3...",
+    "wrong_expected": "13445"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "95923",
+    "heard": "9, 5, 9, 2, 3.",
+    "wrong_expected": "93690"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "81036",
+    "heard": "Eight, one, zero, three, six.",
+    "wrong_expected": "75680"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "81036",
+    "heard": "8-1-0-3-6.",
+    "wrong_expected": "16228"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "18325",
+    "heard": "One, eight, three, two, five.",
+    "wrong_expected": "58186"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "18325",
+    "heard": "1, 8, 3, 2, 5.",
+    "wrong_expected": "20136"
+   },
+   {
+    "voice": "Karen",
+    "cond": "clean",
+    "said": "88830",
+    "heard": "8, 8, 8, 3, 0.",
+    "wrong_expected": "32824"
+   },
+   {
+    "voice": "Karen",
+    "cond": "noise15",
+    "said": "88830",
+    "heard": "8, 8, 8, 3, 0.",
+    "wrong_expected": "84778"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "68084",
+    "heard": "6, 8, 0, 8, 4.",
+    "wrong_expected": "12887"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "68084",
+    "heard": "6, 8, 0, 8, 4.",
+    "wrong_expected": "96039"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "56290",
+    "heard": "5, 6, 2, 9, 0.",
+    "wrong_expected": "07754"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "56290",
+    "heard": "Six, two, nine, zero.",
+    "wrong_expected": "96684"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "23541",
+    "heard": "2, 3, 5, 4, 1.",
+    "wrong_expected": "99880"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "23541",
+    "heard": "2, 3, 5, 4, 1.",
+    "wrong_expected": "60535"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "00019",
+    "heard": "0, 0, 0, 1, 9.",
+    "wrong_expected": "63420"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "00019",
+    "heard": "0, 0, 0, 1, 9.",
+    "wrong_expected": "38633"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "16722",
+    "heard": "One, six, seven, two, two.",
+    "wrong_expected": "13751"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "16722",
+    "heard": "One, six, seven, two, two.",
+    "wrong_expected": "83257"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "42918",
+    "heard": "four, two, nine, one, eight.",
+    "wrong_expected": "10672"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "42918",
+    "heard": "Four, two, nine, one, eight.",
+    "wrong_expected": "76807"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "78136",
+    "heard": "Seven, eight, one, three, six.",
+    "wrong_expected": "09352"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "78136",
+    "heard": "Seven, eight, one, three, six.",
+    "wrong_expected": "36968"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "46660",
+    "heard": "4, 6, 6, 6, 0.",
+    "wrong_expected": "86667"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "46660",
+    "heard": "Four, six, six, six, zero.",
+    "wrong_expected": "07367"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "95923",
+    "heard": "9, 5, 9, 2, 3.",
+    "wrong_expected": "08779"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "95923",
+    "heard": "9, 5, 9, 2, 3.",
+    "wrong_expected": "89884"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "81036",
+    "heard": "8, 1, 0, 3, 6.",
+    "wrong_expected": "29432"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "81036",
+    "heard": "8, 1, 0, 3, 6.",
+    "wrong_expected": "65567"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "18325",
+    "heard": "One, eight, three, two, five.",
+    "wrong_expected": "68783"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "18325",
+    "heard": "One, eight, three, two, five.",
+    "wrong_expected": "45330"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "clean",
+    "said": "88830",
+    "heard": "8, 8, 8, 3, 0.",
+    "wrong_expected": "38759"
+   },
+   {
+    "voice": "Samantha",
+    "cond": "noise15",
+    "said": "88830",
+    "heard": "A-A-A-3-0.",
+    "wrong_expected": "24063"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "68084",
+    "heard": "Six, eight, zero, eight, four.",
+    "wrong_expected": "71656"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "68084",
+    "heard": "Six, eight, zero, eight, four.",
+    "wrong_expected": "96262"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "56290",
+    "heard": "Five, six, two, nine, zero.",
+    "wrong_expected": "72792"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "56290",
+    "heard": "Five, six, two, nine, zero.",
+    "wrong_expected": "44036"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "23541",
+    "heard": "2, 3, 5, 4, 1.",
+    "wrong_expected": "09160"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "23541",
+    "heard": "Two, three, five, four, one.",
+    "wrong_expected": "36783"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "00019",
+    "heard": "0, 0, 0, 1, 9.",
+    "wrong_expected": "59274"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "00019",
+    "heard": "0, 0, 0, 1, 9.",
+    "wrong_expected": "21508"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "16722",
+    "heard": "One, six, seven, two, two.",
+    "wrong_expected": "66579"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "16722",
+    "heard": "One, six, seven, two, two.",
+    "wrong_expected": "84148"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "42918",
+    "heard": "Four, two, nine, one, eight.",
+    "wrong_expected": "77295"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "42918",
+    "heard": "Four, two, nine, one, eight.",
+    "wrong_expected": "43950"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "78136",
+    "heard": "Seven, eight, one, three, six.",
+    "wrong_expected": "28389"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "78136",
+    "heard": "Seven, eight, one, three, six.",
+    "wrong_expected": "42728"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "46660",
+    "heard": "Four, six, six, six, zero.",
+    "wrong_expected": "47089"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "46660",
+    "heard": "Four, six, six, six, zero.",
+    "wrong_expected": "91400"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "95923",
+    "heard": "Nine, five, nine, two, three.",
+    "wrong_expected": "00659"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "95923",
+    "heard": "9, 5, 9, 2, 3.",
+    "wrong_expected": "03031"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "81036",
+    "heard": "eight, one, zero, three, six.",
+    "wrong_expected": "70468"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "81036",
+    "heard": "8, one, zero, three, six.",
+    "wrong_expected": "60704"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "18325",
+    "heard": "One, eight, three, two, five.",
+    "wrong_expected": "22652"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "18325",
+    "heard": "One, eight, three, two, five.",
+    "wrong_expected": "40673"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "clean",
+    "said": "88830",
+    "heard": "8, 8, 8, 3, zero.",
+    "wrong_expected": "61914"
+   },
+   {
+    "voice": "Tessa",
+    "cond": "noise15",
+    "said": "88830",
+    "heard": "8, 8, 8, 3, zero.",
+    "wrong_expected": "22051"
+   }
+  ]
+ }
+}

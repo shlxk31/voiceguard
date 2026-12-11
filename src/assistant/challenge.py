@@ -21,7 +21,7 @@ WHY THE STATE LIVES ON THE SERVER
 The earlier challenge endpoint accepted the original amount and the prior
 evidence (`prior_llr`) as form fields from the browser. Any client could
 therefore POST prior_llr=100 and approve itself. A pending challenge now
-holds the stake and prior evidence server-side, is bound to one user, is
+holds the prior evidence server-side, is bound to one user, is
 single-use, and expires.
 """
 
@@ -35,15 +35,22 @@ from difflib import SequenceMatcher
 
 N_DIGITS = 5
 TTL_S = 180.0
-#: Fraction of the digit string that must be recognised in order. 0.8 on five
-#: digits tolerates one ASR substitution; the chance that an arbitrary
-#: pre-recorded utterance contains a matching sequence is negligible.
-MATCH_RATIO = 0.8
+#: Every challenge digit must be heard, in order, inside a window at most this
+#: many digits longer than the challenge; digits elsewhere (e.g. a passphrase)
+#: are ignored. The former rule (similarity >= 0.8) also accepted one wrong or
+#: missing digit, which let 1-2% of WRONG five-digit answers through
+#: (tools/eval_challenge_asr.py: 78136 accepted for 18136). One stray digit is
+#: still tolerated because Whisper repeats letters ("E, E, E, E, 3, 0" for 88830).
+MAX_EXTRA_DIGITS = 1
 
 _WORDS = {"zero": "0", "oh": "0", "o": "0", "one": "1", "won": "1", "two": "2",
           "to": "2", "too": "2", "three": "3", "tree": "3", "four": "4", "for": "4",
           "fore": "4", "five": "5", "six": "6", "sex": "6", "seven": "7",
-          "eight": "8", "ate": "8", "nine": "9", "nein": "9"}
+          "eight": "8", "ate": "8", "nine": "9", "nein": "9",
+          # Whisper often writes an isolated "eight" as a letter (tools/eval_challenge_asr.py:
+          # "A A A 3 0", "H H H 3 0", "E, E, E, E, 3, 0" for 88830). The digits are not
+          # secret -- they are shown to the user -- so accepting these costs no security.
+          "a": "8", "h": "8", "e": "8"}
 _SPOKEN = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
 
 
@@ -58,13 +65,28 @@ def digits_in(text: str) -> str:
     return "".join(out)
 
 
+def _in_order_window(expected: str, heard: str) -> bool:
+    """True if `expected` is a subsequence of some window of `heard` that is at
+    most MAX_EXTRA_DIGITS longer than `expected`."""
+    n = len(expected)
+    for start in range(len(heard)):
+        if heard[start] != expected[0]:
+            continue
+        i = 0
+        for j in range(start, min(len(heard), start + n + MAX_EXTRA_DIGITS)):
+            if heard[j] == expected[i]:
+                i += 1
+                if i == n:
+                    return True
+    return False
+
+
 @dataclass
 class PendingChallenge:
     challenge_id: str
     user_id: str
     digits: str
-    stake: float
-    prior_llr: float
+    prior_llr: list          # fused LLRs of the earlier utterances in this request
     created: float
     request_id: str
     rounds: int = 1          # this challenge is round N for its request
@@ -96,8 +118,8 @@ class ChallengeBook:
     def __init__(self):
         self._pending: dict[str, PendingChallenge] = {}
 
-    def issue(self, user_id: str, stake: float, prior_llr: float,
-              request_id: str, rounds: int = 1) -> PendingChallenge:
+    def issue(self, user_id: str, prior_llr, request_id: str,
+              rounds: int = 1) -> PendingChallenge:
         self._expire()
         # One outstanding challenge per user: a new request supersedes it.
         for k in [k for k, v in self._pending.items() if v.user_id == user_id]:
@@ -105,7 +127,8 @@ class ChallengeBook:
         c = PendingChallenge(
             challenge_id=secrets.token_urlsafe(12), user_id=user_id,
             digits="".join(secrets.choice("0123456789") for _ in range(N_DIGITS)),
-            stake=float(stake), prior_llr=float(prior_llr), created=time.time(),
+            prior_llr=[float(v) for v in (prior_llr if isinstance(prior_llr, list) else [prior_llr])],
+            created=time.time(),
             request_id=request_id, rounds=rounds)
         self._pending[c.challenge_id] = c
         return c
@@ -132,4 +155,4 @@ class ChallengeBook:
     def check(expected: str, transcript: str) -> ChallengeCheck:
         heard = digits_in(transcript)
         ratio = SequenceMatcher(None, expected, heard).ratio() if heard else 0.0
-        return ChallengeCheck(expected, heard, ratio, ratio >= MATCH_RATIO)
+        return ChallengeCheck(expected, heard, ratio, _in_order_window(expected, heard))

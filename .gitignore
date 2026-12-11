@@ -27,7 +27,16 @@ research/audio_injection_generalization/audio/
 # Binary report artifacts
 *.zip
 *.pptx
-report_phase3/
+
+# LaTeX build products
+*.aux
+*.blg
+*.fls
+*.fdb_latexmk
+*.log
+*.out
+*.synctex.gz
+*.toc
 
 # macOS
 .DS_Store

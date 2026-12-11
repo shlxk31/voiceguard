@@ -97,13 +97,14 @@ def template_line(decision, recipient: str = "", has_passphrase: bool = False,
 
 
 _RULE_REASON = {
-    "R1 replay": "this exact recording has been presented before",
-    "R0 audio quality": "the recording was not clear enough to verify",
-    "R2 challenge prompt": "the confirmation digits were not spoken correctly",
-    "R3 L3 gate": "the audio appeared to be synthetic rather than a live human",
-    "R4 L2 gate": "the audio appeared to be played back from a recording",
-    "R5 L4 gate": "the request itself looked unusual or manipulative",
-    "R6 identity": "the voice did not match the enrolled user",
+    "S1 replay": "this exact recording has been presented before",
+    "S2 audio quality": "the recording was not clear enough to verify",
+    "S3 model failure": "a security check could not run, so nothing was approved",
+    "S4 challenge prompt": "the confirmation digits were not spoken correctly",
+    "S6 synthetic speech": "the audio showed strong signs of being synthetic",
+    "F reject": "the voice evidence did not match the enrolled user closely enough, "
+                "or the audio showed signs of being synthetic",
+    "F reject (challenge utterance)": "the confirmation did not sound like the enrolled user",
 }
 
 

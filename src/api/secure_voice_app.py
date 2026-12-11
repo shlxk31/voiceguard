@@ -15,13 +15,18 @@ number -- each traces to a model output or a formula (see risk/policy.py).
 
 PIPELINE (one request)
     decode -> L0 integrity -> replay fingerprint -> L1 voiceprint, L2 liveness,
-    L3 anti-spoofing -> ASR -> L4 context -> stake -> risk/assessment.py
+    L3 anti-spoofing (original + adapted) -> ASR -> L4 context
+    -> deterministic safeguards -> trained fusion (models/fusion_model.json)
     -> one of five verdicts -> audit log -> spoken reply
+
+There is no transaction-amount input to the decision: thresholds come from
+validation error rates (risk/fusion.py), not from a rupee stake.
 
 Everything that touches audio goes through src/auth/signal.py, the same
 code the calibrators in models/calibrators_live.json were fitted on.
 """
 
+import logging
 import os
 import uuid
 from datetime import datetime
@@ -34,9 +39,9 @@ from fastapi.responses import HTMLResponse, JSONResponse, FileResponse
 from ..auth import signal
 from ..auth.service import VoiceAuthService, REVERIFY_WINDOW_MIN
 from ..risk.calibration import load_calibrators
-from ..risk.policy import RiskPolicy, CostModel
-from ..risk.engine import DecisionEngine, LAYER_INFO
-from ..risk.assessment import RiskAssessor, AUTHENTICATED
+from ..risk.engine import LAYER_INFO
+from ..risk.fusion import FusionModel
+from ..risk.assessment import RiskAssessor, INSUFFICIENT
 from ..nlu.understand import CommandUnderstanding
 from ..assistant.groq_client import GroqAssistant
 from ..assistant.respond import ResponseComposer
@@ -44,8 +49,6 @@ from ..assistant.passphrase import verify as verify_passphrase, normalise as nor
 from ..assistant.challenge import ChallengeBook
 from ..context.l4 import ContextLayer
 from ..context.profile import ProfileStore
-from ..risk.stake import estimate_stake
-from ..risk.pricing import PriceEstimator
 
 SAMPLE_RATE = 16000
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -56,6 +59,15 @@ MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 MAX_ENROLL_CLIPS = 10
 
 app = FastAPI(title="SecureVoice — explainable voice authorization")
+log = logging.getLogger("securevoice")
+
+
+@app.exception_handler(Exception)
+async def _unhandled(request, exc: Exception):
+    # Always JSON so the page can show the failure; nothing is approved on this path.
+    log.exception("unhandled error on %s", request.url.path)
+    code = 503 if isinstance(exc, FileNotFoundError) else 500
+    return JSONResponse({"error": f"Server error, nothing was approved: {exc}"}, status_code=code)
 
 #: Whose session this browser is in. Enrollment and history are per-user
 #: because L4 asks "is this normal FOR THIS USER", which is meaningless
@@ -128,15 +140,15 @@ def _calibrators():
     return _models["cals"]
 
 
-def _engine():
-    if "engine" not in _models:
-        _models["engine"] = DecisionEngine(_calibrators(), RiskPolicy(CostModel()))
-    return _models["engine"]
+def _fusion() -> FusionModel:
+    if "fusion" not in _models:
+        _models["fusion"] = FusionModel()
+    return _models["fusion"]
 
 
 def _assessor() -> RiskAssessor:
     if "assessor" not in _models:
-        _models["assessor"] = RiskAssessor(_engine())
+        _models["assessor"] = RiskAssessor(_fusion(), _calibrators())
     return _models["assessor"]
 
 
@@ -176,12 +188,6 @@ def _l4() -> ContextLayer:
     return _models["l4"]
 
 
-def _pricer() -> PriceEstimator:
-    if "pricer" not in _models:
-        _models["pricer"] = PriceEstimator(_assistant())
-    return _models["pricer"]
-
-
 def _composer() -> ResponseComposer:
     if "composer" not in _models:
         _models["composer"] = ResponseComposer(_assistant(), AUDIO_DIR)
@@ -201,15 +207,18 @@ def _embed(audio: np.ndarray) -> np.ndarray:
 # --------------------------------------------------------------- endpoints --
 @app.get("/api/config")
 async def config():
-    eng = _engine()
-    amounts = [100, 300, 1000, 3000, 10000, 30000, 100000]
     u = _current()
+    try:
+        f = _fusion()
+        fusion = {"features": f.features, "thresholds": f.thresholds.to_dict(),
+                  "selected_because": f.meta.get("selected_because", "")}
+    except FileNotFoundError as exc:
+        fusion = {"error": str(exc)}
     return {
         "layers": [{"id": k, **v} for k, v in LAYER_INFO.items()],
-        "calibrated_layers": sorted(eng.calibrators.keys()),
+        "calibrated_layers": sorted(_calibrators().keys()),
         "calibration_source": _models.get("cals_source"),
-        "costs": eng.policy.costs.to_dict(),
-        "threshold_curve": eng.policy.curve(amounts),
+        "fusion": fusion,
         "assistant_available": _assistant().available,
         "has_passphrase": bool(u and u.passphrase),
         "users": _profiles().list_users(),
@@ -390,6 +399,20 @@ async def history(n: int = 20):
             "events": _profiles().recent_events(u.user_id, n)}
 
 
+@app.get("/api/security_summary")
+async def security_summary(n: int = 50):
+    """Administrator summary of the audit trail. Optional LLM phrasing over
+    structured records only (no audio, embeddings or transcripts); a
+    deterministic summary when the LLM is unavailable."""
+    u = _current()
+    if u is None:
+        return _err("Sign in first.")
+    n = max(1, min(int(n), 200))
+    from ..assistant.security_summary import summarise
+    return summarise(_assistant(), _profiles().recent_attempts(u.user_id, n),
+                     _profiles().recent_events(u.user_id, n))
+
+
 # ---------------------------------------------------------- authorization --
 def _layer_scores(u, a: signal.SignalAnalysis, transcript: str | None, amount, history):
     """Raw score per layer. None = unavailable, never a guess."""
@@ -402,13 +425,14 @@ def _layer_scores(u, a: signal.SignalAnalysis, transcript: str | None, amount, h
     return raw, ctx
 
 
-def _log(u, rid: str, kind: str, decision, stake: float, raw: dict,
+def _log(u, rid: str, kind: str, decision, raw: dict,
          a: signal.SignalAnalysis | None, ms: float):
     layers = {e.layer_id: {"raw": e.raw_score, "llr": e.llr} for e in decision.evidence}
+    layers["inputs"] = {k: v for k, v in (decision.features or {}).items()}
     store = _profiles()
     store.log_attempt(
         request_id=rid, user_id=u.user_id, kind=kind, verdict=decision.verdict,
-        outcome=decision.outcome, fused_llr=decision.fused_llr, stake=stake,
+        outcome=decision.outcome, fused_llr=decision.fused_llr, stake=None,
         layers=layers, reasons=decision.reasons,
         integrity=decision.integrity or {},
         audio_sha256=a.decoded.sha256 if a is not None and a.integrity.usable else "",
@@ -416,10 +440,10 @@ def _log(u, rid: str, kind: str, decision, stake: float, raw: dict,
         processing_ms=ms)
     sev = {"replay_detected": "critical", "synthetic_suspected": "critical",
            "playback_suspected": "warning", "manipulation_suspected": "warning",
-           "identity_mismatch": "warning", "challenge_failed": "warning",
-           "weak_attack_evidence": "warning"}
-    for r in decision.reasons:
-        if r.get("event"):
+           "model_failure": "critical", "challenge_failed": "warning",
+           "fusion_rejected": "warning"}
+    for r in decision.rules:
+        if r.get("fired") and r.get("event"):
             store.log_event(r["event"], sev.get(r["event"], "info"), user_id=u.user_id,
                             request_id=rid, detail={"rule": r["rule"], "detail": r["detail"]})
 
@@ -440,15 +464,11 @@ def _meta(a: signal.SignalAnalysis | None, t0: float, capture: str = "") -> dict
 async def authorize(file: UploadFile = File(...),
                      speak: bool = Form(True)):
     """
-    Risk is set by the STAKE of what was asked, not by a rupee figure alone,
-    and never by the user: there is no strictness setting anywhere.
-
-    There is no longer a numeric fallback. A flat default (it was Rs.1,500)
-    forced every unpriced request to the same threshold, so "what is the
-    weather" demanded exactly as much evidence as a Rs.1,500 payment. When no
-    amount is spoken, the stake now comes from the action's category and, for
-    purchases, the estimated price of the item -- both of which are actually
-    about the request, which a constant never was.
+    One utterance in, one verdict out. The decision is the trained fusion
+    model's, behind the deterministic safeguards in risk/assessment.py; there
+    is no strictness setting and no amount-dependent threshold. The spoken
+    amount is still extracted -- it is read back to the user and feeds L4's
+    behavioural check -- but it does not move the bar.
     """
     t0 = datetime.utcnow().timestamp()
     u = _current()
@@ -462,60 +482,45 @@ async def authorize(file: UploadFile = File(...),
     capture = _archive(u.user_id, "authorize", file.filename, data)
 
     replay = _service().replay(a)
-    # ASR and the LLM-backed layers only run on usable audio: a transcript of
+    # ASR and the LLM-backed layer only run on usable audio: a transcript of
     # noise is not a request.
     understanding = _nlu().understand(a.audio) if a.integrity.usable else None
     transcript = understanding.transcript if understanding else None
     amount = understanding.amount if understanding else None
     raw, ctx = _layer_scores(u, a, transcript, amount, u.history)
-
-    amount_origin = ("detected from speech" if amount is not None
-                     else "no amount spoken - stake derived from the action")
-    category = ctx.intent.category if ctx else ""
-    # Price lookup only for things that are actually bought; asking the model
-    # to price "turn off the lights" wastes the rate-limited token budget.
-    price = _pricer().estimate(transcript) if ctx and category == "purchase" else None
-    # The threshold is set by the STAKE, not the rupee figure alone: a request
-    # with no amount ("unlock the front door") would otherwise receive the
-    # lowest bar the policy can issue. See risk/stake.py.
-    stake = estimate_stake(amount, category,
-                           irreversible=bool(ctx and ctx.intent.irreversible),
-                           illegitimate=bool(ctx and ctx.intent.illegitimate),
-                           estimated_price=price.stake_value if price else 0.0,
-                           price_item=price.item if price else "")
-    decision = _assessor().assess(raw, stake.stake, integrity=a.integrity, replay=replay)
+    decision = _assessor().assess(raw, l3_orig=a.l3_orig, integrity=a.integrity,
+                                  replay=replay, model_errors=a.model_errors)
 
     rid = uuid.uuid4().hex[:10]
     chal = None
     if RiskAssessor.can_challenge(decision, rounds_done=0):
-        chal = _challenges().issue(u.user_id, stake.stake, decision.fused_llr, rid, rounds=1)
+        chal = _challenges().issue(u.user_id, decision.this_utterance_llr, rid, rounds=1)
 
     reply = _composer().compose(decision, recipient=ctx.intent.recipient if ctx else "",
                                 transcript=transcript or "",
                                 speak=speak, request_id=rid,
                                 has_passphrase=bool(u.passphrase),
                                 spoken_amount=amount,
-                                item=(price.item if price else ""),
                                 action=ctx.intent.action if ctx else "",
                                 challenge_prompt=chal.prompt if chal else "")
 
     if understanding is not None:
-        _profiles().record(u.user_id, amount=stake.stake,
+        _profiles().record(u.user_id, amount=amount,
                            recipient=ctx.intent.recipient if ctx else "",
                            action=ctx.intent.action if ctx else "", transcript=transcript or "",
                            outcome=decision.outcome, fused_llr=decision.fused_llr,
                            simulated=False)
-    _log(u, rid, "authorize", decision, stake.stake, raw, a,
-         (datetime.utcnow().timestamp() - t0) * 1000)
+    _log(u, rid, "authorize", decision, raw, a, (datetime.utcnow().timestamp() - t0) * 1000)
 
     out = decision.to_dict()
     out["request_id"] = rid
     out["challenge"] = chal.public() if chal else None
+    out["features"] = decision.features
+    out["fusion_features"] = _fusion().features
+    out["this_utterance_llr"] = decision.this_utterance_llr
     out["understanding"] = understanding.to_dict() if understanding else {"transcript": "", "asr_available": None}
-    out["amount_origin"] = amount_origin
     out["spoken_amount"] = amount
-    out["stake"] = stake.to_dict()
-    out["price"] = price.to_dict() if price else None
+    out["stake"] = None
     out["context"] = ctx.to_dict() if ctx else None
     out["assistant"] = reply.to_dict()
     out["user"] = {"user_id": u.user_id, "display_name": u.display_name,
@@ -538,10 +543,11 @@ async def challenge(file: UploadFile = File(...),
     layers and its evidence is ADDED to the evidence from the first. That is
     not an ad-hoc bonus: calibrated LLRs are log-odds, so accumulating
     independent evidence is a sum -- the same rule the engine uses to combine
-    layers, applied across time.
+    layers, applied across time. (Now: the fused LLRs of the utterances are
+    AVERAGED, which does not over-count two correlated samples of the same
+    voice the way a sum would.)
 
-    The stake and the prior evidence come from the SERVER-SIDE pending
-    challenge. The `amount` and `prior_llr` form fields are still accepted
+    The prior evidence comes from the SERVER-SIDE pending challenge. The `amount` and `prior_llr` form fields are still accepted
     so older clients do not break, but they are ignored: trusting them let
     any client approve itself by posting prior_llr=100.
     """
@@ -572,27 +578,26 @@ async def challenge(file: UploadFile = File(...),
     # L4 is not re-run: the request was assessed with the first utterance,
     # and the challenge utterance is digits, not a request.
     raw, _ = _layer_scores(u, a, None, None, u.history)
+    priors = list(pending.prior_llr)
     decision = _assessor().assess(
-        raw, pending.stake, integrity=a.integrity, replay=replay,
-        prior_llr=pending.prior_llr,
+        raw, l3_orig=a.l3_orig, integrity=a.integrity, replay=replay,
+        model_errors=a.model_errors, prior_llrs=priors,
         challenge_ok=ok if a.integrity.usable else None,
         challenge_detail=detail if not ok else "", rounds_done=pending.rounds)
 
     rid = uuid.uuid4().hex[:10]
     nxt = None
-    if decision.verdict == "INSUFFICIENT AUDIO QUALITY":
+    if decision.verdict == INSUFFICIENT:
         # Nothing was learned from this utterance: re-issue the same round.
-        nxt = _challenges().issue(u.user_id, pending.stake, pending.prior_llr,
-                                  pending.request_id, rounds=pending.rounds)
+        nxt = _challenges().issue(u.user_id, priors, pending.request_id, rounds=pending.rounds)
     elif RiskAssessor.can_challenge(decision, rounds_done=pending.rounds):
-        nxt = _challenges().issue(u.user_id, pending.stake, decision.fused_llr,
+        nxt = _challenges().issue(u.user_id, priors + [decision.this_utterance_llr],
                                   pending.request_id, rounds=pending.rounds + 1)
 
     reply = _composer().compose(decision, transcript=heard, speak=speak, request_id=rid,
                                 has_passphrase=bool(u.passphrase),
                                 challenge_prompt=nxt.prompt if nxt else "")
-    _log(u, rid, "challenge", decision, pending.stake, raw, a,
-         (datetime.utcnow().timestamp() - t0) * 1000)
+    _log(u, rid, "challenge", decision, raw, a, (datetime.utcnow().timestamp() - t0) * 1000)
 
     out = decision.to_dict()
     out["request_id"] = rid
@@ -600,8 +605,10 @@ async def challenge(file: UploadFile = File(...),
     out["challenge"] = nxt.public() if nxt else None
     out["challenge_check"] = digits.to_dict()
     out["passphrase"] = phrase.to_dict()
-    out["prior_llr"] = pending.prior_llr
-    out["this_utterance_llr"] = float(decision.fused_llr - pending.prior_llr)
+    out["prior_llr"] = priors
+    out["this_utterance_llr"] = decision.this_utterance_llr
+    out["features"] = decision.features
+    out["fusion_features"] = _fusion().features
     out["understanding"] = understanding.to_dict() if understanding else {"transcript": ""}
     out["context"] = None
     out["assistant"] = reply.to_dict()
@@ -683,7 +690,7 @@ details summary{cursor:pointer;color:var(--dim);font-size:12.5px;margin-bottom:8
 </style></head><body><div class="wrap">
 
 <header><h1>SecureVoice</h1><span class="tag" id="variant">loading…</span></header>
-<div class="sub">Continuous voice authorization. Four evidence layers, one cost-derived threshold.</div>
+<div class="sub">Continuous voice authorization. Four evidence layers, one trained fusion model, thresholds validated on held-out data.</div>
 
 <div class="card">
   <h2>Account</h2>
@@ -705,6 +712,7 @@ details summary{cursor:pointer;color:var(--dim);font-size:12.5px;margin-bottom:8
       <button id="bReset">Reset</button>
     </div>
     <div class="status" id="sEnrol">Sign in first.</div>
+    <div class="muted">Record 4–5 clips of 6 s, speaking continuously (a sentence, then a few numbers). At least 10 s of speech in total is required.</div>
     <div class="status" id="sPhrase"></div>
   </div>
 
@@ -728,12 +736,12 @@ details summary{cursor:pointer;color:var(--dim);font-size:12.5px;margin-bottom:8
 
   <div class="verdict" id="verdict">
     <div>
-      <div class="muted" style="margin-bottom:2px">L5 · Risk policy decides</div>
+      <div class="muted" style="margin-bottom:2px">L5 · Safeguards + trained fusion decide</div>
       <div class="v-label" id="vLabel"></div>
       <div class="v-sum" id="vSum"></div>
     </div>
     <div style="text-align:right">
-      <div class="muted">weakest layer</div>
+      <div class="muted">fused evidence</div>
       <div class="llr" id="vLlr" style="font-size:24px"></div>
     </div>
   </div>
@@ -763,19 +771,22 @@ details summary{cursor:pointer;color:var(--dim);font-size:12.5px;margin-bottom:8
     <div class="ev" style="margin-bottom:6px">
       <div class="ev-top">
         <div><div class="ev-name">L5 · Risk policy</div>
-        <div class="ev-model">Sets the bar for this request, then decides</div></div>
+        <div class="ev-model">Deterministic safeguards first, then the fused LLR against two validated thresholds</div></div>
         <div class="llr" id="l5Out"></div>
       </div>
       <div class="reading" id="l5Read"></div>
+      <div class="reading" id="rawOut" style="font-family:ui-monospace,monospace;font-size:12px"></div>
     </div>
     <div class="scale" id="scale"></div>
     <details style="margin-top:14px">
-      <summary>How the threshold was derived</summary>
+      <summary>How the thresholds were derived</summary>
       <div class="deriv" id="deriv"></div>
       <div class="muted" style="margin-top:10px;line-height:1.6">
-        Each layer's raw score is calibrated on held-out data into a log-likelihood ratio.
-        The layers combine by weakest link, since an attacker must defeat all of them.
-        The threshold minimises expected cost (Kinnunen et al., Odyssey 2018).
+        A logistic-regression fusion over the inputs listed under "model outputs", trained on
+        ASVspoof 2019 LA dev speakers and evaluated on unseen speakers and attacks
+        (results/fusion_experiment.json). A model marked "comparison only" is computed and
+        shown but does not affect the decision. Replay, unusable audio, wrong challenge digits
+        and model failure are handled by deterministic safeguards that the fused score cannot override.
       </div>
     </details>
   </div>
@@ -841,9 +852,9 @@ $('bLogin').onclick=async()=>{
 };
 
 $('bRec').onclick=async()=>{$('bRec').disabled=true;
-  countdown($('sEnrol'),$('bRec'),4,'Recording');
-  clips.push(await rec(4));
-  $('sEnrol').textContent=`${clips.length} clip(s) recorded.`;
+  countdown($('sEnrol'),$('bRec'),6,'Recording — speak continuously');
+  clips.push(await rec(6));
+  $('sEnrol').textContent=`${clips.length} clip(s) recorded.`+(clips.length<4?' Record 4–5 clips for a reliable voiceprint.':'');
   $('bEnrol').textContent=`Enrol (${clips.length})`;$('bEnrol').disabled=false;$('bRec').disabled=false;};
 
 $('bPhrase').onclick=async()=>{
@@ -972,11 +983,10 @@ function render(j,isChallenge){
         :'<span class="muted">'+(u.asr_available===false?'Transcription unavailable':'(nothing transcribed)')+'</span>'}
     </div>
     <div class="row" style="gap:30px;align-items:baseline">
-      <div><div class="muted">risk</div>
-        <div style="font-size:19px;font-weight:600;color:${lvColor}">${lv}</div></div>
-      <div><div class="muted">${j.stake&&j.stake.is_monetary?'value':'action'}</div>
-        <div style="font-size:${j.stake&&j.stake.is_monetary?'19px':'13px'};font-weight:500">
-          ${j.stake?j.stake.headline.replace(/Rs\./g,'₹'):'—'}</div></div>
+      <div><div class="muted">amount heard</div>
+        <div style="font-size:19px;font-weight:600">${j.spoken_amount!=null?fmt(j.spoken_amount):'—'}</div></div>
+      <div><div class="muted">action</div>
+        <div style="font-size:13px;font-weight:500">${(j.context&&j.context.intent&&j.context.intent.action)||'—'}</div></div>
     </div>
     ${(u.candidates||[]).filter(c=>c.rejected_because).map(c=>
       `<div class="muted" style="margin-top:10px">Ignored “${c.source_text}” — ${c.rejected_because}.</div>`).join('')}
@@ -985,9 +995,7 @@ function render(j,isChallenge){
       `${j.integrity.speech_s.toFixed(1)} s speech · ${j.integrity.snr_db.toFixed(0)} dB speech-to-background`+
       ((j.integrity.problems||[]).concat(j.integrity.flags||[]).length?
         ' · '+(j.integrity.problems||[]).concat(j.integrity.flags||[]).join('; '):'')+`</div>`:''}
-    <details style="margin-top:14px"><summary>Stake calculation</summary>
-      <div class="deriv">${(j.stake?j.stake.explain:[]).map(x=>
-        `<div>${x.replace(/</g,'&lt;').replace(/Rs\./g,'₹')}</div>`).join('')}</div></details>`;
+`;
 
   $('verdict').className='verdict v-'+j.outcome;
   $('vLabel').textContent=j.verdict||j.outcome;
@@ -1037,15 +1045,26 @@ function render(j,isChallenge){
   $('l5Read').textContent=
     `Evidence ${j.fused_llr>=0?'+':''}${j.fused_llr.toFixed(2)} vs `+
     `${j.thresholds.tau_allow.toFixed(2)} needed to allow, `+
-    `${j.thresholds.tau_deny.toFixed(2)} below which it is denied. `+
-    `Bar set by ${((j.stake&&j.stake.level)||'the').toLowerCase()} risk for this request.`;
+    `${j.thresholds.tau_deny.toFixed(2)} below which it is rejected. `+
+    `Thresholds fixed on validation data (FAR 1% / FRR 1%).`;
 
   $('deriv').innerHTML=j.derivation.map(d=>`<div>${d.replace(/</g,'&lt;')}</div>`).join('');
+
+  const f=j.features||{}, used=j.fusion_features||[], m=j.meta||{};
+  const pS=lo=>lo==null?'n/a':(1/(1+Math.exp(lo))).toFixed(3);
+  const tag=k=>used.includes(k)?'fusion input':'comparison only';
+  $('rawOut').innerHTML=f.cos==null?'Model outputs: not computed (stopped by a safeguard before scoring).':
+    `Model outputs · ECAPA cosine ${f.cos.toFixed(3)} (${tag('cos')}) · `+
+    `AASIST adapted P(spoof) ${pS(f.lo_adapt)} (${tag('lo_adapt')}) · `+
+    `AASIST original P(spoof) ${pS(f.lo_orig)} (${tag('lo_orig')})`+
+    (j.this_utterance_llr!=null&&isChallenge?` · this utterance ${j.this_utterance_llr>=0?'+':''}${j.this_utterance_llr.toFixed(2)}`:'')+
+    `<br>Latency ${Math.round(m.processing_ms||0)} ms total`+
+    Object.entries(m.timings_ms||{}).map(([k,v])=>` · ${k} ${Math.round(v)} ms`).join('');
 }
 
 fetch('/api/config').then(r=>r.json()).then(c=>{
-  $('variant').textContent=c.calibrated_layers.join(', ')+' calibrated'+
-    (c.assistant_available?' · assistant online':' · assistant offline');
+  $('variant').textContent=c.fusion.error?('⚠ '+c.fusion.error):(c.calibrated_layers.join(', ')+' calibrated'+
+    (c.assistant_available?' · assistant online':' · assistant offline'));
   $('uSel').innerHTML='<option value="">— new user —</option>'+
     c.users.map(u=>`<option value="${u.user_id}">${u.display_name}</option>`).join('');
   if(c.user){$('uSel').value=c.user.user_id;paintUser(c.user);
